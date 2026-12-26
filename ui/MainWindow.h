@@ -24,7 +24,7 @@ private slots:
 private:
     QStackedWidget *m_pages;
     QButtonGroup *m_navGroup;
-    QLabel *m_userInfo;
+    QLabel *m_userInfo, *m_badge;
     QPushButton *m_navButtons[11];
     C6Page *m_pageWidgets[10];
     QString m_lastActiveRoom;

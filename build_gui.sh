@@ -40,5 +40,6 @@ done
 cp "$QTD/bin/Qt6Svg.dll" build/bin/ 2>/dev/null || true
 mkdir -p build/bin/imageformats
 cp "$QTD/plugins/imageformats/qsvg.dll" build/bin/imageformats/ 2>/dev/null || true
+cp ui/dark.qss build/bin/dark.qss
 
 echo "BUILD OK: build/bin/C6Billing_CLI.exe  build/bin/C6Billing_GUI.exe"

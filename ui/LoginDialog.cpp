@@ -119,7 +119,7 @@ LoginDialog::LoginDialog(QWidget *parent) : QDialog(parent)
     main->addStretch();
 
     QLabel *tip = new QLabel(QStringLiteral(
-        "预置账号：admin / maintainer / S1 / T1，密码均为 123456  |  选择角色卡片后可注册同角色账号"), card);
+        "预置账号：admin / maintainer / S1 / T1，密码均为 123456  |  自助注册仅限已建档学号（宿舍成员）"), card);
     tip->setObjectName("hint");
     tip->setAlignment(Qt::AlignCenter);
     tip->setWordWrap(true);
@@ -164,12 +164,14 @@ void LoginDialog::onModeChanged(bool checked)
     m_title->setText(checked ? QStringLiteral("注册新账号") : QStringLiteral("系统登录"));
     m_submit->setText(checked ? QStringLiteral("注 册") : QStringLiteral("登 录"));
     m_registerToggle->setText(checked ? QStringLiteral("已有账号？返回登录") : QStringLiteral("没有账号？注册新账号"));
+    /* 安全修复：自助注册仅允许已建档学号的宿舍成员，不提供角色选择 */
     m_confirm->setVisible(checked);
-    m_role->setVisible(checked);
-    m_room->setVisible(checked);
+    m_role->hide();
+    m_room->hide();
     m_lblConfirm->setVisible(checked);
-    m_lblRole->setVisible(checked);
-    m_lblRoom->setVisible(checked);
+    m_lblRole->hide();
+    m_lblRoom->hide();
+    for (int i = 0; i < 3; ++i) m_roleCards[i]->setVisible(!checked);
 }
 
 void LoginDialog::onSubmit()
@@ -178,11 +180,9 @@ void LoginDialog::onSubmit()
     QByteArray pwd = m_pwd->text().toUtf8();
     if (m_registerMode) {
         QByteArray confirm = m_confirm->text().toUtf8();
-        int role = m_role->currentData().toInt();
-        QByteArray room = m_room->text().trimmed().toUtf8();
-        int rc = registerUser(user.data(), pwd.data(), confirm.data(), role, room.data());
+        int rc = registerUser(user.data(), pwd.data(), confirm.data(), ROLE_MEMBER, NULL);
         if (rc != 0) { c6ui::warnErr(this, rc); return; }
-        c6ui::info(this, QStringLiteral("注册成功，请登录。角色：%1").arg(c6ui::roleName(role)));
+        c6ui::info(this, QStringLiteral("注册成功（宿舍成员），请登录。"));
         m_registerToggle->setChecked(false);
         m_pwd->clear();
         m_confirm->clear();

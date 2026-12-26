@@ -103,7 +103,7 @@ typedef struct Bill {
 
 typedef struct Remainder {
     int idx;
-    double frac;
+    long long frac;                 /* 精确整数余数：total*w - base*sum，避免 double 精度误差 */
 } Remainder;
 
 /* 供控制台与未来 GUI 共用的输出结构体 */
@@ -127,7 +127,7 @@ typedef struct RuleCompareOut {
 } RuleCompareOut;
 
 typedef struct StatsOut {
-    double totalWaterCents, totalElecCents;
+    long long totalWaterCents, totalElecCents;  /* 金额一律以整数「分」存储 */
     int payerCount, unpaidCount;
     long long paidCents, unpaidCents;
     int readingCount, roomCount;

@@ -26,6 +26,8 @@ public:
     explicit C6Page(QWidget *parent = nullptr) : QWidget(parent) {}
     virtual void refresh() {}
     virtual void resetRoom() {}   /* 当前宿舍切换后重置本页宿舍下拉 */
+signals:
+    void globalDataChanged();     /* 切换宿舍/恢复备份后通知 MainWindow 统一刷新 */
 };
 
 class PageHome : public C6Page
@@ -200,14 +202,17 @@ public:
     void resetRoom() override;
 private slots:
     void onRefresh();
+    void onMonthChanged();
 private:
     QComboBox *m_roomSel;
-    QLineEdit *m_month;
-    QChartView *m_bar;            /* 各成员费用 */
-    QChartView *m_pie;            /* 水电构成 */
-    QChartView *m_line;           /* 近 6 个月走势 */
-    QChartView *m_roomBar;        /* 各宿舍总费用 */
+    QComboBox *m_month;
     QLabel *m_kpiWater, *m_kpiElec, *m_kpiTotal, *m_kpiPaid;
+    QTabWidget *m_tabs;
+    QChartView *m_stacked;        /* 成员费用三池堆叠柱 */
+    QChartView *m_donut;          /* 三池费用环形图 */
+    QChartView *m_trend;          /* 近 6 月三折线 */
+    QChartView *m_rooms;          /* 宿舍横向对比 */
+    QChartView *m_presence;       /* 在宿天数与费用双轴 */
     QLabel *m_hint;
 };
 

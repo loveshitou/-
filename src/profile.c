@@ -8,7 +8,7 @@ static int validText(const char *s, int maxLen)
     if (s == NULL || s[0] == '\0' || (int)strlen(s) >= maxLen) return 0;
     while (*s) {
         unsigned char c = (unsigned char)*s++;
-        if (c == ',' || iscntrl(c)) return 0;
+        if (c == ',' || c == '|' || iscntrl(c)) return 0;   /* CSV 与 txt 备份分隔符均需禁用 */
     }
     return 1;
 }

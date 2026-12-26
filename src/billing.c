@@ -8,7 +8,7 @@ int cmpRemainder(const void *a, const void *b)
 {
     const Remainder *x = (const Remainder *)a;
     const Remainder *y = (const Remainder *)b;
-    if (x->frac > y->frac) return -1;
+    if (x->frac > y->frac) return -1;  /* 精确整数余数降序，同余数按成员下标升序，结果可复现 */
     if (x->frac < y->frac) return 1;
     return x->idx - y->idx;
 }
@@ -28,11 +28,21 @@ int allocateByLargestRemainder(long long total, const long long weights[], int n
     }
     if (sum == 0) return 0;
     for (i = 0; i < n; ++i) {
-        double q = (double)total * (double)weights[i] / (double)sum;
-        out[i] = (long long)q;
+        long long base, frac;
+#if defined(__SIZEOF_INT128__)
+        __int128 prod = (__int128)total * (__int128)weights[i];
+        base = (long long)(prod / sum);
+        frac = (long long)(prod - (__int128)base * sum);
+#else
+        long double q = ((long double)total * (long double)weights[i]) / (long double)sum;
+        base = (long long)q;
+        frac = (long long)(((long double)total * (long double)weights[i]) - (long double)base * sum);
+        if (frac < 0) frac = 0;
+#endif
+        out[i] = base;
         r[i].idx = i;
-        r[i].frac = q - (double)out[i];
-        used += out[i];
+        r[i].frac = frac;
+        used += base;
     }
     rest = total - used;
     if (rest < 0) rest = 0;
@@ -267,17 +277,41 @@ int compareAllocationRules(const char *roomNo, const char *month,
     }
     if (!allocateByLargestRemainder(cw + ce, days, n, byAvg)) return -1;
 
-    /* 按日分摊：先把总账逐日均分（余数补前若干天），再把当日费用按当日总在宿人数均分 */
+    /* 按日分摊：先把总账逐日均分（余数补前若干天），再把当日费用按当日总在宿人数均分；
+       全员离宿日无分摊对象，其费用按有效日原费用权重顺延分配，保证三套规则总额均守恒 */
     {
         long long base = (cw + ce) / nDays, rem = (cw + ce) % nDays;
+        long long orphan = 0, carry[C6_MAX_MEMBERS];
+        int valid[C6_MAX_MEMBERS], nv = 0;
         for (d = 1; d <= nDays; ++d) {
             dayCost[d - 1] = base + (d <= rem ? 1 : 0);
             dayWeights[d - 1] = 0;
         }
-    }
-    for (d = 1; d <= nDays; ++d) {
-        for (i = 0; i < n; ++i) dayWeights[i] = list[i]->present[d] ? 1 : 0;
-        if (dayCost[d - 1] > 0) {
+        for (d = 1; d <= nDays; ++d) {
+            int any = 0;
+            for (i = 0; i < n; ++i) if (list[i]->present[d]) { any = 1; break; }
+            if (any) valid[nv++] = d - 1;
+            else orphan += dayCost[d - 1];
+        }
+        if (nv > 0 && orphan > 0) {
+            /* 全员离宿日费用按成员在有效日的承担权重顺延分配（人数 ≤16，避免超出分配器上限） */
+            long long personW[C6_MAX_MEMBERS];
+            for (i = 0; i < n; ++i) {
+                long long w = 0;
+                for (d = 0; d < nv; ++d)
+                    if (list[i]->present[valid[d] + 1]) w += dayCost[valid[d]];
+                personW[i] = w > 0 ? w : 1;
+            }
+            if (!allocateByLargestRemainder(orphan, personW, n, carry)) return -1;
+            for (i = 0; i < n; ++i) byDay[i] += carry[i];
+        }
+        for (d = 1; d <= nDays; ++d) {
+            int any = 0;
+            for (i = 0; i < n; ++i) {
+                dayWeights[i] = list[i]->present[d] ? 1 : 0;
+                if (dayWeights[i]) any = 1;
+            }
+            if (!any || dayCost[d - 1] <= 0) continue;
             if (!allocateByLargestRemainder(dayCost[d - 1], dayWeights, n, dailyAlloc)) return -1;
             for (i = 0; i < n; ++i) byDay[i] += dailyAlloc[i];
         }

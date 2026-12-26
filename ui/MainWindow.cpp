@@ -82,12 +82,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     m_userInfo = new QLabel(top);
     topLay->addWidget(m_userInfo);
     topLay->addStretch();
-    QLabel *badge = new QLabel(top);
-    badge->setObjectName("statBadge");
-    badge->setText(QStringLiteral("角色：%1  |  宿舍：%2")
+    m_badge = new QLabel(top);
+    m_badge->setObjectName("statBadge");
+    m_badge->setText(QStringLiteral("角色：%1  |  宿舍：%2")
         .arg(c6ui::roleName(g_currentUser ? g_currentUser->role : ROLE_MEMBER))
         .arg(c6ui::activeRoom().isEmpty() ? QStringLiteral("未选择") : c6ui::activeRoom()));
-    topLay->addWidget(badge);
+    topLay->addWidget(m_badge);
     rightLay->addWidget(top);
 
     m_pages = new QStackedWidget(right);
@@ -128,6 +128,20 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
                 m_navButtons[4]->click();
                 qobject_cast<PagePresence *>(m_pageWidgets[3])->selectStudent(id);
             });
+
+    /* 切换宿舍/恢复备份后统一刷新顶栏与全部页面 */
+    for (int i = 0; i < 10; ++i) {
+        connect(m_pageWidgets[i], &C6Page::globalDataChanged, this, [this]() {
+            m_badge->setText(QStringLiteral("角色：%1  |  宿舍：%2")
+                .arg(c6ui::roleName(g_currentUser ? g_currentUser->role : ROLE_MEMBER))
+                .arg(c6ui::activeRoom().isEmpty() ? QStringLiteral("未选择") : c6ui::activeRoom()));
+            m_lastActiveRoom = c6ui::activeRoom();
+            for (int j = 0; j < 10; ++j) {
+                m_pageWidgets[j]->resetRoom();
+                m_pageWidgets[j]->refresh();
+            }
+        });
+    }
 
     m_lastActiveRoom = c6ui::activeRoom();
     connect(m_navGroup, &QButtonGroup::idClicked, this, &MainWindow::onNavClicked);

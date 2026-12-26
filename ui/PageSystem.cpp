@@ -111,6 +111,7 @@ void PageSystem::onRestore()
     m_status->setText(QStringLiteral("已从 txt 备份恢复，并同步覆盖 CSV 主文件。"));
     c6ui::info(this, m_status->text());
     refresh();
+    emit globalDataChanged();
 }
 
 void PageSystem::onSwitchRoom()
@@ -124,6 +125,7 @@ void PageSystem::onSwitchRoom()
     m_status->setText(QStringLiteral("当前宿舍已切换为 %1，所有页面已同步。").arg(room));
     c6ui::info(this, m_status->text());
     refresh();
+    emit globalDataChanged();
 }
 
 /* E-02 一键演示：按基准口径生成 C601 2026-12 账单（11200 分） */

@@ -48,6 +48,9 @@ add_custom_command(TARGET C6Billing_GUI POST_BUILD
         "$<TARGET_FILE:Qt6::Charts>" "$<TARGET_FILE_DIR:C6Billing_GUI>"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "$<TARGET_FILE:Qt6::Svg>" "$<TARGET_FILE_DIR:C6Billing_GUI>"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/ui/dark.qss"
+        "${CMAKE_CURRENT_SOURCE_DIR}/build/bin/dark.qss"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_SOURCE_DIR}/build/bin/imageformats"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${Qt6Core_LIBRARY_DIR}/../plugins/imageformats/qsvg.dll"

@@ -6,6 +6,7 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QVBoxLayout>
+#include <cmath>
 #include "store.h"
 
 static QString prevMonth(const QString &m)
@@ -149,20 +150,18 @@ void PageReading::onSave()
     if (!c6ui::validMonthInput(m_month, this)) return;
     QByteArray room = c6ui::currentRoom(m_roomSel).toUtf8();
     QByteArray month = m_month->text().trimmed().toUtf8();
-    double w0 = m_w0->text().trimmed().toDouble();
-    double w1 = m_w1->text().trimmed().toDouble();
-    double e0 = m_e0->text().trimmed().toDouble();
-    double e1 = m_e1->text().trimmed().toDouble();
-    Reading *exist = findReadingByMonth(room.data(), month.data());
+    bool ok = false;
+    double w0 = m_w0->text().trimmed().toDouble(&ok);
+    if (!ok || !std::isfinite(w0)) { c6ui::warn(this, QStringLiteral("水表上月读数非法。")); return; }
+    double w1 = m_w1->text().trimmed().toDouble(&ok);
+    if (!ok || !std::isfinite(w1)) { c6ui::warn(this, QStringLiteral("水表本月读数非法。")); return; }
+    double e0 = m_e0->text().trimmed().toDouble(&ok);
+    if (!ok || !std::isfinite(e0)) { c6ui::warn(this, QStringLiteral("电表上月读数非法。")); return; }
+    double e1 = m_e1->text().trimmed().toDouble(&ok);
+    if (!ok || !std::isfinite(e1)) { c6ui::warn(this, QStringLiteral("电表本月读数非法。")); return; }
     int rc;
-    if (exist) {
-        if (w0 < 0 || w1 < w0 || e0 < 0 || e1 < e0) {
-            c6ui::warn(this, QStringLiteral("操作失败：读数不能为负且本月读数不得小于上月读数。"));
-            return;
-        }
-        exist->wPrev = w0; exist->wCurr = w1;
-        exist->ePrev = e0; exist->eCurr = e1;
-        rc = saveCsvAndBackup(g_dataDir) == 0 ? 0 : -4;
+    if (findReadingByMonth(room.data(), month.data())) {
+        rc = updateReading(room.data(), month.data(), w0, w1, e0, e1);
     } else {
         rc = addReading(room.data(), month.data(), w0, w1, e0, e1);
     }

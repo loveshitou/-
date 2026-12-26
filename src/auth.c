@@ -10,7 +10,7 @@ static int validUsername(const char *s)
     if (len < 1 || len >= C6_MAX_NAME) return 0;
     while (*s) {
         unsigned char c = (unsigned char)*s++;
-        if (c == ',' || isspace(c) || iscntrl(c)) return 0;
+        if (c == ',' || c == '|' || isspace(c) || iscntrl(c)) return 0;
     }
     return 1;
 }
@@ -23,7 +23,7 @@ static int validPassword(const char *s)
     if (len < 6 || len > 31) return 0;
     while (*s) {
         unsigned char c = (unsigned char)*s++;
-        if (c == ',' || iscntrl(c)) return 0;
+        if (c == ',' || c == '|' || iscntrl(c)) return 0;
     }
     return 1;
 }
@@ -111,17 +111,18 @@ int registerUser(const char *username, const char *pwd, const char *pwdConfirm,
     if (findUser(username) != NULL) return -1;
     if (!validPassword(pwd)) return -3;
     if (pwdConfirm == NULL || strcmp(pwd, pwdConfirm) != 0) return -4;
-    if (role < ROLE_ADMIN || role > ROLE_MAINTAINER) return -5;
-    if (role == ROLE_MEMBER && (roomNo == NULL || roomNo[0] == '\0' || findRoom(roomNo) == NULL)) {
-        return -5;
-    }
-    u = (User *)calloc(1, sizeof(User));
-    if (u == NULL) return -6;
-    snprintf(u->username, sizeof(u->username), "%s", username);
-    snprintf(u->passHash, sizeof(u->passHash), "%08X", hashPassword(pwd));
-    u->role = role;
-    if (role == ROLE_MEMBER && roomNo != NULL) {
-        snprintf(u->roomNo, sizeof(u->roomNo), "%s", roomNo);
+    /* 安全修复：自助注册仅允许宿舍成员，且用户名须为已建档学号，禁止自行注册管理员/维护者 */
+    if (role != ROLE_MEMBER) return -5;
+    {
+        Student *stu = findStudent(username);
+        if (stu == NULL) return -5;
+        if (roomNo != NULL && roomNo[0] != '\0' && strcmp(stu->roomNo, roomNo) != 0) return -5;
+        u = (User *)calloc(1, sizeof(User));
+        if (u == NULL) return -6;
+        snprintf(u->username, sizeof(u->username), "%s", username);
+        snprintf(u->passHash, sizeof(u->passHash), "%08X", hashPassword(pwd));
+        u->role = ROLE_MEMBER;
+        snprintf(u->roomNo, sizeof(u->roomNo), "%s", stu->roomNo);
     }
     tail = &g_users;
     while (*tail != NULL) tail = &(*tail)->next;

@@ -130,6 +130,27 @@ int addReading(const char *roomNo, const char *month,
     return 0;
 }
 
+int updateReading(const char *roomNo, const char *month,
+                  double w0, double w1, double e0, double e1)
+{
+    Reading *r;
+    double ow0, ow1, oe0, oe1;
+    if (!hasPermission(g_currentUser, PERM_RECORD_INPUT) || !checkMemberScope(roomNo, NULL)) {
+        return ERR_PERM_DENIED;
+    }
+    if (findRoom(roomNo) == NULL || !isValidMonth(month)) return -1;
+    r = findReadingByMonth(roomNo, month);
+    if (r == NULL) return -1;
+    if (w0 < 0 || w1 < w0 || e0 < 0 || e1 < e0) return -3;
+    ow0 = r->wPrev; ow1 = r->wCurr; oe0 = r->ePrev; oe1 = r->eCurr;
+    r->wPrev = w0; r->wCurr = w1; r->ePrev = e0; r->eCurr = e1;
+    if (saveCsvAndBackup(g_dataDir) != 0) {
+        r->wPrev = ow0; r->wCurr = ow1; r->ePrev = oe0; r->eCurr = oe1;
+        return -4;
+    }
+    return 0;
+}
+
 void expandPresence(Student *s, const char *month)
 {
     int d, n = daysInMonth(month);

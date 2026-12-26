@@ -1,4 +1,5 @@
 #include "store.h"
+#include "auth.h"
 #include <ctype.h>
 
 #define C6_FILE_COUNT 7
@@ -309,7 +310,10 @@ static int readDataFile(DataSet *ds, int idx, const char *dir, int isTxt, int re
 static int writeDataFile(const char *path, int isTxt, int idx, const DataSet *ds)
 {
     char sep = isTxt ? '|' : ',';
-    FILE *fp = fopen(path, "w");
+    char tmp[600];
+    FILE *fp;
+    snprintf(tmp, (int)sizeof(tmp), "%s.tmp", path);
+    fp = fopen(tmp, "w");   /* 原子写：先写临时文件，再整体替换，避免中途失败留下半新半旧的库 */
     if (fp == NULL) return -1;
     fprintf(fp, "%s", isTxt ? g_txtHeaders[idx] : g_csvHeaders[idx]);
     switch (idx) {
@@ -381,10 +385,14 @@ static int writeDataFile(const char *path, int isTxt, int idx, const DataSet *ds
     }
     default:
         fclose(fp);
+        remove(tmp);
         return -1;
     }
-    if (ferror(fp)) { fclose(fp); return -1; }
-    return fclose(fp) == 0 ? 0 : -1;
+    if (ferror(fp)) { fclose(fp); remove(tmp); return -1; }
+    if (fclose(fp) != 0) { remove(tmp); return -1; }
+    remove(path);
+    if (rename(tmp, path) != 0) { remove(tmp); return -1; }
+    return 0;
 }
 
 static int saveDataSet(const char *dir, int isTxt, const DataSet *ds)
@@ -431,18 +439,24 @@ int backupAllToTxt(const char *dir)
 int restoreAllFromTxt(const char *dir)
 {
     DataSet ds, old;
+    char savedUser[C6_MAX_NAME] = "";
     int i;
     initDataSet(&ds);
     for (i = 0; i < C6_FILE_COUNT; ++i) {
         if (readDataFile(&ds, i, dir, 1, 1) != 0) { freeDataSet(&ds); return -1; }
     }
+    /* 关键修复：applyDataSet 会释放旧 g_users 链表，恢复前保存用户名，
+       恢复后按用户名重新绑定 g_currentUser，避免 use-after-free 崩溃 */
+    if (g_currentUser != NULL) snprintf(savedUser, sizeof(savedUser), "%s", g_currentUser->username);
     old = snapshotGlobals();
     applyDataSet(&ds);
     if (saveDataSet(dir, 0, &ds) != 0) {
         applyDataSet(&old);
+        g_currentUser = findUser(savedUser);
         freeDataSet(&ds);
         return -1;
     }
+    g_currentUser = findUser(savedUser);
     freeDataSet(&old);
     return 0;
 }

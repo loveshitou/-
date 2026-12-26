@@ -218,6 +218,21 @@ QTabBar::tab {
     border-top-right-radius: 6px;
 }
 QTabBar::tab:selected { background-color: #142745; color: #00E5FF; font-weight: bold; }
+QPushButton#monthBtn {
+    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #1A2E4A, stop:1 #132238);
+    color: #00E5FF;
+    font-size: 16px;
+    font-weight: bold;
+    padding: 5px 0;
+    border: 1px solid #1E3A5F;
+    border-radius: 6px;
+}
+QPushButton#monthBtn:hover { border-color: #00E5FF; background-color: #1E3A5F; }
+QLabel#kpiCyan { color: #00E5FF; font-size: 21px; font-weight: bold; }
+QLabel#kpiPurple { color: #B388FF; font-size: 21px; font-weight: bold; }
+QLabel#kpiGreen { color: #00E676; font-size: 21px; font-weight: bold; }
+QLabel#kpiAmber { color: #FFC107; font-size: 21px; font-weight: bold; }
 QMessageBox { background-color: #101E33; color: #E6F1FF; }
 QMessageBox QPushButton { min-width: 80px; }
 QToolTip {

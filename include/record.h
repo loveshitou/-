@@ -13,6 +13,8 @@ int addLeaveSpan(const char *roomNo, const char *month, const char *id, int s, i
 int deleteLeaveSpan(const char *roomNo, const char *month, const char *id, int index);
 int addReading(const char *roomNo, const char *month,
                double w0, double w1, double e0, double e1);
+int updateReading(const char *roomNo, const char *month,
+                  double w0, double w1, double e0, double e1);
 void expandPresence(Student *s, const char *month);
 int setDailyPresence(const char *roomNo, const char *id,
                      const char *month, int day, int onDuty);

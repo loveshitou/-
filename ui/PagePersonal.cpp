@@ -1,4 +1,5 @@
 #include "pages.h"
+#include "chart_style.h"
 #include <QIcon>
 #include <QComboBox>
 #include <QGridLayout>
@@ -87,9 +88,11 @@ void PagePersonal::onRefresh()
     QString id = m_studentSel->currentData().toString();
     QString room = c6ui::currentRoom(m_roomSel);
 
-    /* 图 1：个人各月账单柱状图 */
-    QBarSet *set = new QBarSet(QStringLiteral("月度应缴（元）"));
-    set->setColor(QColor("#00E5FF"));
+    /* 图 1：个人各月水费/电费堆叠柱状图（与可视化页同一视觉语言） */
+    QBarSet *billW = new QBarSet(QStringLiteral("水费"));
+    QBarSet *billE = new QBarSet(QStringLiteral("电费"));
+    billW->setColor(c6chart::CYAN);
+    billE->setColor(c6chart::PURPLE);
     QStringList months;
     long long total = 0, paid = 0;
     if (!id.isEmpty()) {
@@ -97,24 +100,29 @@ void PagePersonal::onRefresh()
         int n = queryBillsByStudent(id.toUtf8().constData(), out, 64);
         if (n < 0) { c6ui::warnErr(this, n); return; }
         for (int i = 0; i < n; ++i) {
-            *set << (out[i].totalCents / 100.0);
+            *billW << (out[i].waterCents / 100.0);
+            *billE << ((out[i].publicElecCents + out[i].privateElecCents) / 100.0);
             months << QString::fromUtf8(out[i].month);
             total += out[i].totalCents;
             if (out[i].paid) paid += out[i].totalCents;
         }
     }
     QBarSeries *series = new QBarSeries();
-    if (!months.isEmpty()) series->append(set);
-    else delete set;
+    if (!months.isEmpty()) { series->append(billW); series->append(billE); }
+    else { delete billW; delete billE; }
     QChart *chart = new QChart();
-    chart->setTitle(QStringLiteral("学号 %1 各月账单").arg(id.isEmpty() ? "-" : id));
+    c6chart::styleChart(chart, QStringLiteral("学号 %1 各月水电费用构成").arg(id.isEmpty() ? "-" : id));
     chart->addSeries(series);
     QCategoryAxis *axisX = new QCategoryAxis();
     for (int i = 0; i < months.size(); ++i) axisX->append(months[i], i + 1);
-    series->attachAxis(axisX);
     QValueAxis *axisY = new QValueAxis();
-    axisY->setTitleText(QStringLiteral("金额（元）")); axisY->setMin(0);
+    axisY->setMin(0);
+    chart->addAxis(axisX, Qt::AlignBottom);
+    chart->addAxis(axisY, Qt::AlignLeft);
+    series->attachAxis(axisX);
     series->attachAxis(axisY);
+    c6chart::styleAxes(axisX, axisY, QStringLiteral("金额（元）"));
+    c6chart::styleView(m_chart);
     m_chart->setChart(chart);
 
     /* 收集所选宿舍的抄表记录（按月份排序） */
@@ -142,7 +150,7 @@ void PagePersonal::onRefresh()
     if (!mList.isEmpty()) wSeries->append(wSet);
     else delete wSet;
     QChart *wChart = new QChart();
-    wChart->setTitle(QStringLiteral("%1 累计用水（按月份）").arg(room.isEmpty() ? "-" : room));
+    c6chart::styleChart(wChart, QStringLiteral("%1 累计用水（按月份）").arg(room.isEmpty() ? "-" : room), false);
     wChart->addSeries(wSeries);
     QCategoryAxis *wx = new QCategoryAxis();
     for (int i = 0; i < mList.size(); ++i) wx->append(mList[i], i + 1);
@@ -151,6 +159,8 @@ void PagePersonal::onRefresh()
     wy->setTitleText(QStringLiteral("吨")); wy->setMin(0);
     wSeries->attachAxis(wy);
     wChart->legend()->setVisible(false);
+    c6chart::styleAxes(wx, wy, QStringLiteral("吨"));
+    c6chart::styleView(m_waterChart);
     m_waterChart->setChart(wChart);
 
     /* 图 3：所选宿舍累计用电柱状图（度） */
@@ -167,7 +177,7 @@ void PagePersonal::onRefresh()
     if (!mList.isEmpty()) eSeries->append(eSet);
     else delete eSet;
     QChart *eChart = new QChart();
-    eChart->setTitle(QStringLiteral("%1 累计用电（按月份）").arg(room.isEmpty() ? "-" : room));
+    c6chart::styleChart(eChart, QStringLiteral("%1 累计用电（按月份）").arg(room.isEmpty() ? "-" : room), false);
     eChart->addSeries(eSeries);
     QCategoryAxis *ex = new QCategoryAxis();
     for (int i = 0; i < mList.size(); ++i) ex->append(mList[i], i + 1);
@@ -176,6 +186,8 @@ void PagePersonal::onRefresh()
     ey->setTitleText(QStringLiteral("度")); ey->setMin(0);
     eSeries->attachAxis(ey);
     eChart->legend()->setVisible(false);
+    c6chart::styleAxes(ex, ey, QStringLiteral("度"));
+    c6chart::styleView(m_elecChart);
     m_elecChart->setChart(eChart);
 
     /* 图 4：各宿舍每月用水对比（多系列柱状图） */
@@ -205,7 +217,7 @@ void PagePersonal::onRefresh()
         cmpSeries->append(bs);
     }
     QChart *cmpChart = new QChart();
-    cmpChart->setTitle(QStringLiteral("各宿舍每月用水对比（吨）"));
+    c6chart::styleChart(cmpChart, QStringLiteral("各宿舍每月用水对比（吨）"));
     cmpChart->addSeries(cmpSeries);
     QCategoryAxis *cx = new QCategoryAxis();
     for (int i = 0; i < allMonths.size(); ++i) cx->append(allMonths[i], i + 1);
@@ -213,6 +225,8 @@ void PagePersonal::onRefresh()
     QValueAxis *cy = new QValueAxis();
     cy->setTitleText(QStringLiteral("吨")); cy->setMin(0);
     cmpSeries->attachAxis(cy);
+    c6chart::styleAxes(cx, cy, QStringLiteral("吨"));
+    c6chart::styleView(m_roomWaterChart);
     m_roomWaterChart->setChart(cmpChart);
 
     m_summary->setText(id.isEmpty()

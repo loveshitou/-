@@ -155,23 +155,11 @@ static void showRuleCompare(const char *roomNo, const char *month)
     printSeparator(96);
 }
 
-/* 因接口契约不提供 updateReading，修改抄表时在此就地更新并调用 store 双写 */
+/* 统一走业务层 updateReading（权限、月份校验与写盘失败回滚由业务层单点负责） */
 static int updateExistingReading(const char *roomNo, const char *month,
                                  double w0, double w1, double e0, double e1)
 {
-    Reading *r;
-    if (!hasPermission(g_currentUser, PERM_RECORD_INPUT) || !checkMemberScope(roomNo, NULL)) {
-        return ERR_PERM_DENIED;
-    }
-    if (findRoom(roomNo) == NULL) return -1;
-    r = findReadingByMonth(roomNo, month);
-    if (r == NULL) return -1;
-    if (w0 < 0 || w1 < w0 || e0 < 0 || e1 < e0) return -3;
-    r->wPrev = w0;
-    r->wCurr = w1;
-    r->ePrev = e0;
-    r->eCurr = e1;
-    return saveCsvAndBackup(g_dataDir) == 0 ? 0 : -4;
+    return updateReading(roomNo, month, w0, w1, e0, e1);
 }
 
 void showLoginMenu(void)
@@ -217,14 +205,12 @@ void showLoginMenu(void)
         } else {
             char username[C6_MAX_NAME], pwd[C6_MAX_NAME], confirm[C6_MAX_NAME], room[C6_MAX_ROOM];
             int role = 0, rc;
-            if (readLine("新用户名（成员请使用本人学号）：", username, sizeof(username)) != 0) { printf("%s", g_uiRst); return; }
+            printf("自助注册仅限宿舍成员，用户名须为已建档学号（管理员/维护者由预置账号提供）。\n");
+            if (readLine("新用户名（本人学号）：", username, sizeof(username)) != 0) { printf("%s", g_uiRst); return; }
             if (readLine("密码（6~31 位）：", pwd, sizeof(pwd)) != 0) { printf("%s", g_uiRst); return; }
             if (readLine("确认密码：", confirm, sizeof(confirm)) != 0) { printf("%s", g_uiRst); return; }
-            if (readInt("角色（0 管理员 / 1 宿舍成员 / 2 系统维护者）：", &role) != 0) { printf("%s", g_uiRst); return; }
+            role = ROLE_MEMBER;
             room[0] = '\0';
-            if (role == ROLE_MEMBER) {
-                if (readLine("所属宿舍号：", room, sizeof(room)) != 0) { printf("%s", g_uiRst); return; }
-            }
             rc = registerUser(username, pwd, confirm, role, room);
             if (rc == 0) printf("注册成功（用户名：%s），请选择 1 登录。\n", username);
             else printErr(rc);

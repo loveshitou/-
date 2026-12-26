@@ -126,3 +126,5 @@ bash build_gui.sh
 **GUI 界面**（`ui/` 下深色科技风 QSS + 11 项左侧导航）：系统说明与缴费总览、计费参数设置、宿舍管理、成员与电器、31 格逐日在寝日历、月度抄表、账单生成与缴费确认、三规则算法对比、个人消耗柱状图、可视化分析（柱状/饼/折线三类 Qt Charts）、备份恢复与切换宿舍。权限仍由业务层 `hasPermission`/`checkMemberScope` 单点判定，界面仅按角色隐藏菜单；所有图表数据来自 `BillOut`/`StatsOut`，无业务逻辑搬入 GUI 槽函数。
 
 界面图标采用 58 个统一风格的 24×24、1.8px 圆角线宽 SVG 线性矢量图标（`ui/icons/*.svg` + `ui/resources.qrc` + `Qt6Svg`），导航三色状态（常态 `#8FA8C8` / 选中 `#00E5FF`）、角色卡与 KPI 语义图标均已接入；运行库随发布包附带 `Qt6Svg.dll` 与 `imageformats/qsvg.dll`，高分屏不模糊、不依赖外部字体或 Emoji。
+
+**V3.1 风格对齐与安全修复**：`ui/chart_style.h` 统一图表色板与渐变，`PageCharts` 升级为「4 KPI + 宿舍/月份 `< >` 控制栏 + 5 页签大图（三池堆叠柱、空心环形图、近 6 月三折线、宿舍横向对比、在宿天数与费用双轴）+ 底部守恒条与专属解读」；`PagePersonal` 同步改水/电堆叠柱。业务层新增 `collectMonthlyTrend`、`collectRoomSummary`、`updateReading`，并修复全员离宿日按日分摊守恒、`__int128` 精确整数余数、备份恢复悬垂指针、抄表修改权限、禁止自助注册管理员、原子写盘与 `StatsOut` 整数化；内置 2026-07~12 共 12 条抄表、36 条账单，`C601 2026-12` 基准算例仍为 11200 分。
