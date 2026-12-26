@@ -1,0 +1,35 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "C6Billing GUI (Qt 6)",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/build/bin/C6Billing_GUI.exe",
+      "args": [],
+      "stopAtEntry": false,
+      "cwd": "${workspaceFolder}",
+      "environment": [
+        { "name": "PATH", "value": "D:/IOT/Qt/Tools/mingw1310_64/bin;D:/IOT/Qt/6.8.3/mingw_64/bin;${env:PATH}" }
+      ],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "D:/IOT/Qt/Tools/mingw1310_64/bin/gdb.exe",
+      "preLaunchTask": "C6: Build All (CLI + GUI)"
+    },
+    {
+      "name": "C6Billing CLI (控制台)",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/build/bin/C6Billing_CLI.exe",
+      "args": [],
+      "stopAtEntry": false,
+      "cwd": "${workspaceFolder}",
+      "environment": [],
+      "externalConsole": true,
+      "MIMode": "gdb",
+      "miDebuggerPath": "D:/IOT/Qt/Tools/mingw1310_64/bin/gdb.exe",
+      "preLaunchTask": "C6: Build All (CLI + GUI)"
+    }
+  ]
+}

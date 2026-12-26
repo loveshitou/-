@@ -1,0 +1,22 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "C6: Build All (CLI + GUI)",
+      "type": "process",
+      "command": "E:/Git/bin/bash.exe",
+      "args": ["${workspaceFolder}/build_gui.sh"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": ["$gcc"],
+      "presentation": { "reveal": "always", "panel": "shared" }
+    },
+    {
+      "label": "C6: Build CLI Only",
+      "type": "shell",
+      "command": "D:/IOT/Qt/Tools/mingw1310_64/bin/gcc.exe",
+      "args": ["-std=c99", "-Wall", "-Wextra", "-Iinclude", "src/*.c", "-o", "build/C6Billing.exe"],
+      "group": "build",
+      "problemMatcher": ["$gcc"]
+    }
+  ]
+}

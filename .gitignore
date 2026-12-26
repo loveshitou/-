@@ -1,0 +1,19 @@
+# 本地工具链与临时文件（不上传）
+Qt/
+.tools/
+aqtinstall.log
+*.log
+~$*
+*.tmp
+
+# 编译中间产物与二进制运行库
+build/obj/
+build/bin/*.dll
+build/bin/platforms/
+*.exe
+*.o
+*.a
+
+# 大体积演示录像与分发压缩包（单独交付）
+*.mkv
+*.zip

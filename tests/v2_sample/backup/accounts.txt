@@ -1,0 +1,3 @@
+用户名|密码散列
+admin|9995B6AA
+c6user|F846F6E9

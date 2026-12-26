@@ -1,0 +1,218 @@
+#ifndef C6_UI_PAGES_H
+#define C6_UI_PAGES_H
+
+#include <QWidget>
+#include <QString>
+#include "common_ui.h"
+
+class QComboBox;
+class QLineEdit;
+class QPushButton;
+class QTableWidget;
+class QLabel;
+class QProgressBar;
+class QToolButton;
+class QTabWidget;
+
+class QChartView;
+
+/* 公共页面基类：切换页面时统一刷新 */
+class C6Page : public QWidget
+{
+    Q_OBJECT
+public:
+    explicit C6Page(QWidget *parent = nullptr) : QWidget(parent) {}
+    virtual void refresh() {}
+    virtual void resetRoom() {}   /* 当前宿舍切换后重置本页宿舍下拉 */
+};
+
+class PageHome : public C6Page
+{
+    Q_OBJECT
+public:
+    explicit PageHome(QWidget *parent = nullptr);
+    void refresh() override;
+    void resetRoom() override;
+private:
+    QLabel *m_summary;
+    QLabel *m_info;
+    QLabel *m_kpiWater, *m_kpiElec, *m_kpiPay, *m_kpiScale;
+    QProgressBar *m_payBar;
+};
+
+class PageRooms : public C6Page
+{
+    Q_OBJECT
+public:
+    explicit PageRooms(QWidget *parent = nullptr);
+    void refresh() override;
+    void resetRoom() override;
+    void focusConfig();       /* 导航“设置计费参数”时定位到参数区 */
+    void focusRooms();        /* 导航“宿舍管理”时定位到宿舍区 */
+private slots:
+    void onAddRoom();
+    void onUpdateRoom();
+    void onDeleteRoom();
+    void onSaveConfig();
+    void onSelectRoom();
+private:
+    QTableWidget *m_table;
+    QComboBox *m_roomSel;
+    QLineEdit *m_no, *m_building, *m_capacity, *m_wp, *m_ep, *m_ratio;
+    QComboBox *m_cfgRoom;
+    QLineEdit *m_cfgWp, *m_cfgEp, *m_cfgRatio;
+};
+
+class PageMembers : public C6Page
+{
+    Q_OBJECT
+public:
+    explicit PageMembers(QWidget *parent = nullptr);
+    void refresh() override;
+    void resetRoom() override;
+private slots:
+    void onAddStudent();
+    void onDeleteStudent();
+    void onAddAppliance();
+    void onDeleteAppliance();
+    void onQueryPresence();
+private:
+    QComboBox *m_roomSel;
+    QTableWidget *m_table;
+    QLineEdit *m_id, *m_name, *m_bed;
+    QLineEdit *m_appId, *m_appName, *m_power, *m_hours;
+};
+
+class PagePresence : public C6Page
+{
+    Q_OBJECT
+public:
+    explicit PagePresence(QWidget *parent = nullptr);
+    void refresh() override;
+    void resetRoom() override;
+private slots:
+    void onLoad();
+    void onDayToggled();
+    void onAllOn();
+    void onAllOff();
+private:
+    QComboBox *m_roomSel, *m_studentSel;
+    QLineEdit *m_month;
+    QLabel *m_days;
+    QToolButton *m_daysBtn[32];
+    QChartView *m_distChart;      /* 在寝天数分布柱状图 */
+    QString m_currentId;
+};
+
+class PageReading : public C6Page
+{
+    Q_OBJECT
+public:
+    explicit PageReading(QWidget *parent = nullptr);
+    void refresh() override;
+    void resetRoom() override;
+private slots:
+    void onSave();
+    void onLoadPrev();
+    void onPreview();
+private:
+    QComboBox *m_roomSel;
+    QLineEdit *m_month, *m_w0, *m_w1, *m_e0, *m_e1;
+    QLabel *m_hint;
+    QLabel *m_preview;
+};
+
+class PageBills : public C6Page
+{
+    Q_OBJECT
+public:
+    explicit PageBills(QWidget *parent = nullptr);
+    void refresh() override;
+    void resetRoom() override;
+signals:
+    void compareRequested();      /* 快捷跳转到算法对比页 */
+private slots:
+    void onGenerate();
+    void onQuery();
+    void onPay();
+    void onExport();
+private:
+    QComboBox *m_roomSel;
+    QLineEdit *m_month;
+    QTableWidget *m_table;
+    QProgressBar *m_payBar;
+    QLabel *m_summary;
+    QLabel *m_kpiWater, *m_kpiElec, *m_kpiTotal, *m_kpiPaid;
+};
+
+class PageCompare : public C6Page
+{
+    Q_OBJECT
+public:
+    explicit PageCompare(QWidget *parent = nullptr);
+    void refresh() override;
+    void resetRoom() override;
+private slots:
+    void onRefresh();
+private:
+    QComboBox *m_roomSel;
+    QLineEdit *m_month;
+    QTableWidget *m_table;
+    QLabel *m_summary;
+};
+
+class PagePersonal : public C6Page
+{
+    Q_OBJECT
+public:
+    explicit PagePersonal(QWidget *parent = nullptr);
+    ~PagePersonal() override;
+    void refresh() override;
+    void resetRoom() override;
+private slots:
+    void onRefresh();
+private:
+    QComboBox *m_studentSel;
+    QComboBox *m_roomSel;
+    QChartView *m_chart;
+    QLabel *m_summary;
+};
+
+class PageCharts : public C6Page
+{
+    Q_OBJECT
+public:
+    explicit PageCharts(QWidget *parent = nullptr);
+    ~PageCharts() override;
+    void refresh() override;
+    void resetRoom() override;
+private slots:
+    void onRefresh();
+private:
+    QComboBox *m_roomSel;
+    QLineEdit *m_month;
+    QChartView *m_bar;            /* 各成员费用 */
+    QChartView *m_pie;            /* 水电构成 */
+    QChartView *m_line;           /* 近 6 个月走势 */
+    QChartView *m_roomBar;        /* 各宿舍总费用 */
+    QLabel *m_kpiWater, *m_kpiElec, *m_kpiTotal, *m_kpiPaid;
+    QLabel *m_hint;
+};
+
+class PageSystem : public C6Page
+{
+    Q_OBJECT
+public:
+    explicit PageSystem(QWidget *parent = nullptr);
+    void refresh() override;
+    void resetRoom() override;
+private slots:
+    void onBackup();
+    void onRestore();
+    void onSwitchRoom();
+private:
+    QComboBox *m_roomSel;
+    QLabel *m_status;
+};
+
+#endif

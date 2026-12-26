@@ -1,0 +1,32 @@
+{
+  "C_Cpp.default.configurationProvider": "ms-vscode.cpptools",
+  "C_Cpp.default.compilerPath": "D:/IOT/Qt/Tools/mingw1310_64/bin/g++.exe",
+  "C_Cpp.default.cStandard": "c99",
+  "C_Cpp.default.cppStandard": "c++17",
+  "C_Cpp.default.intelliSenseMode": "windows-gcc-x64",
+  "C_Cpp.default.includePath": [
+    "${workspaceFolder}/include",
+    "${workspaceFolder}/ui",
+    "D:/IOT/Qt/6.8.3/mingw_64/include",
+    "D:/IOT/Qt/6.8.3/mingw_64/include/QtCore",
+    "D:/IOT/Qt/6.8.3/mingw_64/include/QtGui",
+    "D:/IOT/Qt/6.8.3/mingw_64/include/QtWidgets",
+    "D:/IOT/Qt/6.8.3/mingw_64/include/QtCharts"
+  ],
+  "C_Cpp.files.exclude": {
+    "**/Qt/**": true,
+    "**/.tools/**": true
+  },
+  "files.associations": {
+    "*.h": "c",
+    "dark.qss": "css"
+  },
+  "cmake.configureOnOpen": false,
+  "terminal.integrated.env.windows": {
+    "PATH": "D:/IOT/Qt/Tools/mingw1310_64/bin;D:/IOT/Qt/6.8.3/mingw_64/bin;E:/Git/bin;${env:PATH}"
+  },
+  "files.exclude": {
+    "**/.tools": true,
+    "**/Qt": true
+  }
+}
