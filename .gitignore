@@ -9,6 +9,7 @@ aqtinstall.log
 # 编译中间产物与二进制运行库
 build/obj/
 build/bin/*.dll
+build/bin/imageformats/
 build/bin/platforms/
 *.exe
 *.o
