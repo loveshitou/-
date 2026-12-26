@@ -1,4 +1,5 @@
 #include "pages.h"
+#include <QIcon>
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -51,8 +52,12 @@ PageReading::PageReading(QWidget *parent) : C6Page(parent)
 
     QHBoxLayout *btns = new QHBoxLayout;
     QPushButton *save = new QPushButton(QStringLiteral("保存抄表"), this);
+        save->setIcon(QIcon(":/icons/act_check_green.svg"));
+        save->setIconSize(QSize(16, 16));
     save->setObjectName("primaryBtn");
     QPushButton *prev = new QPushButton(QStringLiteral("读取上月读数"), this);
+        prev->setIcon(QIcon(":/icons/act_download_cyan.svg"));
+        prev->setIconSize(QSize(16, 16));
     btns->addWidget(save); btns->addWidget(prev); btns->addStretch();
     lay->addLayout(btns);
 

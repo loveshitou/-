@@ -78,7 +78,8 @@ QPushButton {
     color: #E6F1FF;
     border: 1px solid #1E3A5F;
     border-radius: 6px;
-    padding: 7px 14px;
+    padding: 7px 14px 7px 12px;
+    spacing: 6px;
 }
 QPushButton:hover { background-color: #1E3A5F; border-color: #00E5FF; }
 QPushButton:pressed { background-color: #00E5FF; color: #070E1A; }
@@ -88,7 +89,8 @@ QPushButton#navBtn {
     border: none;
     border-radius: 6px;
     text-align: left;
-    padding: 11px 14px;
+    padding: 11px 14px 11px 16px;
+    spacing: 10px;
     font-size: 14px;
     color: #8FA8C8;
 }
@@ -124,6 +126,7 @@ QPushButton#roleCard {
     border: 1px solid #1E3A5F;
     border-radius: 10px;
     padding: 14px 8px;
+    spacing: 6px;
     color: #8FA8C8;
     font-size: 13px;
 }

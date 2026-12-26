@@ -1,4 +1,5 @@
 #include "pages.h"
+#include <QIcon>
 #include <QDate>
 #include <QFrame>
 #include <QGridLayout>
@@ -31,6 +32,8 @@ PagePresence::PagePresence(QWidget *parent) : C6Page(parent)
     m_month->setPlaceholderText("YYYY-MM");
     m_month->setText("2026-12");
     QPushButton *load = new QPushButton(QStringLiteral("加载日历"), this);
+        load->setIcon(QIcon(":/icons/act_search_white.svg"));
+        load->setIconSize(QSize(16, 16));
     load->setObjectName("primaryBtn");
     top->addWidget(new QLabel("宿舍")); top->addWidget(m_roomSel);
     top->addWidget(new QLabel("成员")); top->addWidget(m_studentSel);
@@ -59,10 +62,16 @@ PagePresence::PagePresence(QWidget *parent) : C6Page(parent)
     QHBoxLayout *bottom = new QHBoxLayout;
     m_days = new QLabel(calCard);
     QPushButton *allOn = new QPushButton(QStringLiteral("整月全在寝"), calCard);
+        allOn->setIcon(QIcon(":/icons/act_check_green.svg"));
+        allOn->setIconSize(QSize(16, 16));
     allOn->setObjectName("successBtn");
     QPushButton *allOff = new QPushButton(QStringLiteral("整月全离宿"), calCard);
+        allOff->setIcon(QIcon(":/icons/act_trash_pink.svg"));
+        allOff->setIconSize(QSize(16, 16));
     allOff->setObjectName("dangerBtn");
     QPushButton *scan = new QPushButton(QStringLiteral("模拟扫码确认在校"), calCard);
+        scan->setIcon(QIcon(":/icons/act_check_green.svg"));
+        scan->setIconSize(QSize(16, 16));
     scan->setToolTip(QStringLiteral("模拟交互（无硬件对接）：切换当天在寝标记，调用 setDailyPresence"));
     bottom->addWidget(m_days);
     bottom->addStretch();
@@ -80,8 +89,12 @@ PagePresence::PagePresence(QWidget *parent) : C6Page(parent)
     m_spanStart->setRange(1, 31); m_spanEnd->setRange(1, 31);
     m_spanStart->setValue(10); m_spanEnd->setValue(16);
     QPushButton *addSpan = new QPushButton(QStringLiteral("录入离宿区间"), spanGrp);
+        addSpan->setIcon(QIcon(":/icons/act_add_cyan.svg"));
+        addSpan->setIconSize(QSize(16, 16));
     addSpan->setObjectName("primaryBtn");
     QPushButton *delSpan = new QPushButton(QStringLiteral("删除选中区间"), spanGrp);
+        delSpan->setIcon(QIcon(":/icons/act_trash_pink.svg"));
+        delSpan->setIconSize(QSize(16, 16));
     delSpan->setObjectName("dangerBtn");
     m_spanList = new QListWidget(spanGrp);
     m_spanList->setMaximumHeight(84);

@@ -1,4 +1,5 @@
 #include "pages.h"
+#include <QIcon>
 #include <QComboBox>
 #include <QDesktopServices>
 #include <QDir>
@@ -28,11 +29,19 @@ PageSystem::PageSystem(QWidget *parent) : C6Page(parent)
 
     QHBoxLayout *bl = new QHBoxLayout;
     QPushButton *backup = new QPushButton(QStringLiteral("立即备份到 txt"), this);
+        backup->setIcon(QIcon(":/icons/act_archive_green.svg"));
+        backup->setIconSize(QSize(16, 16));
     backup->setObjectName("primaryBtn");
     QPushButton *restore = new QPushButton(QStringLiteral("从 txt 备份恢复"), this);
+        restore->setIcon(QIcon(":/icons/act_rollback_pink.svg"));
+        restore->setIconSize(QSize(16, 16));
     restore->setObjectName("dangerBtn");
     QPushButton *openData = new QPushButton(QStringLiteral("打开 data 目录"), this);
+        openData->setIcon(QIcon(":/icons/act_folder_cyan.svg"));
+        openData->setIconSize(QSize(16, 16));
     QPushButton *openBak = new QPushButton(QStringLiteral("打开备份目录"), this);
+        openBak->setIcon(QIcon(":/icons/act_folder_cyan.svg"));
+        openBak->setIconSize(QSize(16, 16));
     bl->addWidget(backup); bl->addWidget(restore);
     bl->addWidget(openData); bl->addWidget(openBak); bl->addStretch();
     lay->addLayout(bl);
@@ -45,8 +54,12 @@ PageSystem::PageSystem(QWidget *parent) : C6Page(parent)
 
     QHBoxLayout *dl = new QHBoxLayout;
     QPushButton *demo = new QPushButton(QStringLiteral("载入基准演示数据"), this);
+        demo->setIcon(QIcon(":/icons/act_demo_green.svg"));
+        demo->setIconSize(QSize(16, 16));
     demo->setObjectName("successBtn");
     QPushButton *check = new QPushButton(QStringLiteral("数据体检"), this);
+        check->setIcon(QIcon(":/icons/act_health_cyan.svg"));
+        check->setIconSize(QSize(16, 16));
     check->setObjectName("primaryBtn");
     dl->addWidget(demo); dl->addWidget(check); dl->addStretch();
     lay->addLayout(dl);
@@ -54,6 +67,8 @@ PageSystem::PageSystem(QWidget *parent) : C6Page(parent)
     QHBoxLayout *rl = new QHBoxLayout;
     m_roomSel = new QComboBox(this);
     QPushButton *sw = new QPushButton(QStringLiteral("切换当前宿舍"), this);
+        sw->setIcon(QIcon(":/icons/act_switch_cyan.svg"));
+        sw->setIconSize(QSize(16, 16));
     sw->setObjectName("primaryBtn");
     rl->addWidget(new QLabel("选择宿舍")); rl->addWidget(m_roomSel); rl->addWidget(sw); rl->addStretch();
     lay->addLayout(rl);

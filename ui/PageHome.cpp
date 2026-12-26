@@ -1,5 +1,6 @@
 #include "pages.h"
 #include <QFrame>
+#include <QIcon>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -17,18 +18,22 @@ static QString latestMonth()
     return m.isEmpty() ? QStringLiteral("2026-12") : m;
 }
 
-static QFrame *makeKpi(const QString &label, QLabel **valueOut, const QString &accent = QString())
+static QFrame *makeKpi(const QString &label, QLabel **valueOut, const QString &icon, const QString &accent = QString())
 {
     QFrame *f = new QFrame;
     f->setObjectName(accent.isEmpty() ? "kpiCard" : "kpiCard" + accent);
     QVBoxLayout *l = new QVBoxLayout(f);
     l->setContentsMargins(14, 12, 14, 12);
     l->setSpacing(4);
+    QHBoxLayout *top = new QHBoxLayout;
+    QLabel *ic = new QLabel(f);
+    ic->setPixmap(QIcon(icon).pixmap(18, 18));
     QLabel *v = new QLabel("¥0.00", f);
     v->setObjectName(accent.isEmpty() ? "kpiValue" : "kpiValue" + accent);
+    top->addWidget(ic); top->addSpacing(6); top->addWidget(v); top->addStretch();
     QLabel *cap = new QLabel(label, f);
     cap->setObjectName("kpiLabel");
-    l->addWidget(v);
+    l->addLayout(top);
     l->addWidget(cap);
     *valueOut = v;
     return f;
@@ -85,10 +90,10 @@ PageHome::PageHome(QWidget *parent) : C6Page(parent)
     QLabel *vWater = nullptr, *vElec = nullptr, *vPay = nullptr, *vScale = nullptr;
     QHBoxLayout *kpi = new QHBoxLayout;
     kpi->setSpacing(12);
-    kpi->addWidget(makeKpi("当月水费总额", &vWater), 1);
-    kpi->addWidget(makeKpi("当月电费总额", &vElec, "Purple"), 1);
-    kpi->addWidget(makeKpi("缴费进度", &vPay, "Green"), 1);
-    kpi->addWidget(makeKpi("宿舍 / 抄表记录", &vScale, "Amber"), 1);
+    kpi->addWidget(makeKpi("当月水费总额", &vWater, ":/icons/kpi_water_cyan.svg"), 1);
+    kpi->addWidget(makeKpi("当月电费总额", &vElec, ":/icons/kpi_elec_purple.svg", "Purple"), 1);
+    kpi->addWidget(makeKpi("缴费进度", &vPay, ":/icons/kpi_paid_green.svg", "Green"), 1);
+    kpi->addWidget(makeKpi("宿舍 / 抄表记录", &vScale, ":/icons/kpi_total_amber.svg", "Amber"), 1);
     m_kpiWater = vWater; m_kpiElec = vElec; m_kpiPay = vPay; m_kpiScale = vScale;
     lay->addLayout(kpi);
 

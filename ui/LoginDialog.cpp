@@ -3,10 +3,12 @@
 #include <QFormLayout>
 #include <QFrame>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QVBoxLayout>
 
 LoginDialog::LoginDialog(QWidget *parent) : QDialog(parent)
 {
+    setWindowIcon(QIcon(":/icons/brand_cyan.svg"));
     setWindowTitle(QStringLiteral("C6 宿舍水电费分摊与账单系统 V3.0 — 登录"));
     setFixedSize(660, 560);
 
@@ -19,16 +21,23 @@ LoginDialog::LoginDialog(QWidget *parent) : QDialog(parent)
     main->setContentsMargins(34, 24, 34, 20);
     main->setSpacing(10);
 
+    QHBoxLayout *heroLay = new QHBoxLayout;
+    QLabel *logo = new QLabel(card);
+    logo->setPixmap(QIcon(":/icons/brand_cyan.svg").pixmap(44, 44));
+    QVBoxLayout *heroTxt = new QVBoxLayout;
     QLabel *hero = new QLabel(QStringLiteral("宿舍水电费分摊与账单系统"), card);
     hero->setObjectName("heroTitle");
-    hero->setAlignment(Qt::AlignCenter);
     QLabel *heroSub = new QLabel(QStringLiteral("DORMITORY UTILITY BILLING / SETTLEMENT SYSTEM"), card);
     heroSub->setObjectName("heroSub");
-    heroSub->setAlignment(Qt::AlignCenter);
+    heroTxt->addWidget(hero);
+    heroTxt->addWidget(heroSub);
+    heroLay->addStretch();
+    heroLay->addWidget(logo);
+    heroLay->addLayout(heroTxt);
+    heroLay->addStretch();
     QLabel *line = new QLabel(card);
     line->setObjectName("divider");
-    main->addWidget(hero);
-    main->addWidget(heroSub);
+    main->addLayout(heroLay);
     main->addWidget(line);
 
     m_title = new QLabel(QStringLiteral("系统登录"), card);
@@ -41,6 +50,7 @@ LoginDialog::LoginDialog(QWidget *parent) : QDialog(parent)
     m_roleGroup = new QButtonGroup(this);
     m_roleGroup->setExclusive(true);
     const int roles[3] = { ROLE_MEMBER, ROLE_MAINTAINER, ROLE_ADMIN };
+    const QString roleIcons[3] = { "role_member", "role_maintainer", "role_admin" };
     const QString labels[3] = {
         QStringLiteral("宿舍成员\nMEMBER · 在寝与缴费"),
         QStringLiteral("系统维护者\nMAINTAINER · 数据维护"),
@@ -52,7 +62,9 @@ LoginDialog::LoginDialog(QWidget *parent) : QDialog(parent)
         m_roleCards[i] = new QPushButton(labels[i], card);
         m_roleCards[i]->setObjectName("roleCard");
         m_roleCards[i]->setCheckable(true);
-        m_roleCards[i]->setMinimumHeight(68);
+        m_roleCards[i]->setIcon(QIcon(QString(":/icons/%1_gray.svg").arg(roleIcons[i])));
+        m_roleCards[i]->setIconSize(QSize(28, 28));
+        m_roleCards[i]->setMinimumHeight(72);
         m_roleGroup->addButton(m_roleCards[i], i);
         roleLay->addWidget(m_roleCards[i]);
     }
@@ -96,6 +108,8 @@ LoginDialog::LoginDialog(QWidget *parent) : QDialog(parent)
 
     m_submit = new QPushButton(QStringLiteral("登 录"), card);
     m_submit->setObjectName("primaryBtn");
+    m_submit->setIcon(QIcon(":/icons/act_check_green.svg"));
+    m_submit->setIconSize(QSize(16, 16));
     m_registerToggle = new QPushButton(QStringLiteral("没有账号？注册新账号"), card);
     m_registerToggle->setCheckable(true);
     connect(m_submit, &QPushButton::clicked, this, &LoginDialog::onSubmit);
@@ -125,7 +139,13 @@ LoginDialog::LoginDialog(QWidget *parent) : QDialog(parent)
 void LoginDialog::onRoleCardClicked(int id)
 {
     const int roles[3] = { ROLE_MEMBER, ROLE_MAINTAINER, ROLE_ADMIN };
+    const QString roleIcons[3] = { "role_member", "role_maintainer", "role_admin" };
+    const QString tones[3] = { "cyan", "purple", "green" };
     if (id < 0 || id > 2) return;
+    for (int i = 0; i < 3; ++i) {
+        m_roleCards[i]->setIcon(QIcon(QString(":/icons/%1_%2.svg")
+            .arg(roleIcons[i], i == id ? tones[i] : "gray")));
+    }
     int idx = m_role->findData(roles[id]);
     if (idx >= 0) m_role->setCurrentIndex(idx);
     if (!m_registerMode) {

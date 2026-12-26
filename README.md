@@ -124,3 +124,5 @@ bash build_gui.sh
 - `.vscode/launch.json`：`F5` 可选择调试 `C6Billing GUI (Qt 6)` 或 `C6Billing CLI (控制台)`，均带 MinGW 13.1 gdb 与 Qt 运行库 PATH。
 
 **GUI 界面**（`ui/` 下深色科技风 QSS + 11 项左侧导航）：系统说明与缴费总览、计费参数设置、宿舍管理、成员与电器、31 格逐日在寝日历、月度抄表、账单生成与缴费确认、三规则算法对比、个人消耗柱状图、可视化分析（柱状/饼/折线三类 Qt Charts）、备份恢复与切换宿舍。权限仍由业务层 `hasPermission`/`checkMemberScope` 单点判定，界面仅按角色隐藏菜单；所有图表数据来自 `BillOut`/`StatsOut`，无业务逻辑搬入 GUI 槽函数。
+
+界面图标采用 58 个统一风格的 24×24、1.8px 圆角线宽 SVG 线性矢量图标（`ui/icons/*.svg` + `ui/resources.qrc` + `Qt6Svg`），导航三色状态（常态 `#8FA8C8` / 选中 `#00E5FF`）、角色卡与 KPI 语义图标均已接入；运行库随发布包附带 `Qt6Svg.dll` 与 `imageformats/qsvg.dll`，高分屏不模糊、不依赖外部字体或 Emoji。

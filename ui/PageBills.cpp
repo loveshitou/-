@@ -3,6 +3,7 @@
 #include <QDateTime>
 #include <QFile>
 #include <QFrame>
+#include <QIcon>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
@@ -15,18 +16,22 @@
 #include <QTextDocument>
 #include <QVBoxLayout>
 
-static QFrame *billKpi(const QString &label, QLabel **valueOut, const QString &accent = QString())
+static QFrame *billKpi(const QString &label, QLabel **valueOut, const QString &icon, const QString &accent = QString())
 {
     QFrame *f = new QFrame;
     f->setObjectName(accent.isEmpty() ? "kpiCard" : "kpiCard" + accent);
     QVBoxLayout *l = new QVBoxLayout(f);
     l->setContentsMargins(12, 10, 12, 10);
     l->setSpacing(2);
+    QHBoxLayout *top = new QHBoxLayout;
+    QLabel *ic = new QLabel(f);
+    ic->setPixmap(QIcon(icon).pixmap(18, 18));
     QLabel *v = new QLabel("¥0.00", f);
     v->setObjectName(accent.isEmpty() ? "kpiValue" : "kpiValue" + accent);
+    top->addWidget(ic); top->addSpacing(6); top->addWidget(v); top->addStretch();
     QLabel *cap = new QLabel(label, f);
     cap->setObjectName("kpiLabel");
-    l->addWidget(v);
+    l->addLayout(top);
     l->addWidget(cap);
     *valueOut = v;
     return f;
@@ -79,10 +84,10 @@ PageBills::PageBills(QWidget *parent) : C6Page(parent)
 
     QHBoxLayout *kpi = new QHBoxLayout;
     kpi->setSpacing(10);
-    kpi->addWidget(billKpi("水费合计", &m_kpiWater), 1);
-    kpi->addWidget(billKpi("电费合计", &m_kpiElec, "Purple"), 1);
-    kpi->addWidget(billKpi("账单总计", &m_kpiTotal, "Amber"), 1);
-    kpi->addWidget(billKpi("缴费进度", &m_kpiPaid, "Green"), 1);
+    kpi->addWidget(billKpi("水费合计", &m_kpiWater, ":/icons/kpi_water_cyan.svg"), 1);
+    kpi->addWidget(billKpi("电费合计", &m_kpiElec, ":/icons/kpi_elec_purple.svg", "Purple"), 1);
+    kpi->addWidget(billKpi("账单总计", &m_kpiTotal, ":/icons/kpi_total_amber.svg", "Amber"), 1);
+    kpi->addWidget(billKpi("缴费进度", &m_kpiPaid, ":/icons/kpi_paid_green.svg", "Green"), 1);
     lay->addLayout(kpi);
 
     QHBoxLayout *top = new QHBoxLayout;
@@ -98,12 +103,24 @@ PageBills::PageBills(QWidget *parent) : C6Page(parent)
     m_statusFilter->addItem(QStringLiteral("仅看已缴"), 1);
     m_statusFilter->addItem(QStringLiteral("仅看未缴"), 2);
     QPushButton *gen = new QPushButton(QStringLiteral("生成账单"), this);
+        gen->setIcon(QIcon(":/icons/act_add_cyan.svg"));
+        gen->setIconSize(QSize(16, 16));
     gen->setObjectName("primaryBtn");
     QPushButton *query = new QPushButton(QStringLiteral("查询账单"), this);
+        query->setIcon(QIcon(":/icons/act_search_white.svg"));
+        query->setIconSize(QSize(16, 16));
     QPushButton *exp = new QPushButton(QStringLiteral("导出报表"), this);
+        exp->setIcon(QIcon(":/icons/act_download_cyan.svg"));
+        exp->setIconSize(QSize(16, 16));
     QPushButton *csv = new QPushButton(QStringLiteral("导出CSV"), this);
+        csv->setIcon(QIcon(":/icons/act_csv_cyan.svg"));
+        csv->setIconSize(QSize(16, 16));
     QPushButton *prn = new QPushButton(QStringLiteral("打印通知单"), this);
+        prn->setIcon(QIcon(":/icons/act_print_cyan.svg"));
+        prn->setIconSize(QSize(16, 16));
     QPushButton *cmp = new QPushButton(QStringLiteral("算法对比"), this);
+        cmp->setIcon(QIcon(":/icons/nav_compare_cyan.svg"));
+        cmp->setIconSize(QSize(16, 16));
     connect(cmp, &QPushButton::clicked, this, &PageBills::compareRequested);
     top->addWidget(new QLabel("宿舍")); top->addWidget(m_roomSel);
     top->addWidget(new QLabel("月份")); top->addWidget(m_month);
@@ -181,6 +198,8 @@ void PageBills::onQuery()
         m_table->setItem(r, 10, new QTableWidgetItem(QString::fromUtf8(out[i].paidTime)));
         if (!out[i].paid && canPay) {
             QPushButton *btn = new QPushButton(QStringLiteral("确认缴费"), m_table);
+        btn->setIcon(QIcon(":/icons/act_check_green.svg"));
+        btn->setIconSize(QSize(16, 16));
             btn->setObjectName("successBtn");
             btn->setProperty("room", QString::fromUtf8(out[i].roomNo));
             btn->setProperty("month", QString::fromUtf8(out[i].month));

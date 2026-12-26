@@ -12,7 +12,7 @@ if(NOT CMAKE_PREFIX_PATH)
 endif()
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/build/bin")
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets Charts PrintSupport)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Charts PrintSupport Svg)
 
 # 业务核心（C 实现零改动，头文件已加 extern "C" 保护）
 add_library(c6core STATIC
@@ -30,10 +30,11 @@ target_link_libraries(C6Billing_CLI PRIVATE c6core)
 # GUI 版（Qt 6 Widgets + Charts）
 file(GLOB C6_UI_SRCS ui/*.cpp ui/*.h)
 file(GLOB C6_UI_UIS  ui/*.ui)
-add_executable(C6Billing_GUI WIN32 ${C6_UI_SRCS} ${C6_UI_UIS})
+file(GLOB C6_UI_QRC  ui/*.qrc)
+add_executable(C6Billing_GUI WIN32 ${C6_UI_SRCS} ${C6_UI_UIS} ${C6_UI_QRC})
 target_include_directories(C6Billing_GUI PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/ui" "${CMAKE_CURRENT_SOURCE_DIR}/include")
-target_link_libraries(C6Billing_GUI PRIVATE c6core Qt6::Widgets Qt6::Charts Qt6::PrintSupport)
+target_link_libraries(C6Billing_GUI PRIVATE c6core Qt6::Widgets Qt6::Charts Qt6::PrintSupport Qt6::Svg)
 
 # 将 Qt 运行库目录写入 VS Code 调试环境
 add_custom_command(TARGET C6Billing_GUI POST_BUILD
@@ -45,4 +46,10 @@ add_custom_command(TARGET C6Billing_GUI POST_BUILD
         "$<TARGET_FILE:Qt6::Widgets>" "$<TARGET_FILE_DIR:C6Billing_GUI>"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "$<TARGET_FILE:Qt6::Charts>" "$<TARGET_FILE_DIR:C6Billing_GUI>"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "$<TARGET_FILE:Qt6::Svg>" "$<TARGET_FILE_DIR:C6Billing_GUI>"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_SOURCE_DIR}/build/bin/imageformats"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${Qt6Core_LIBRARY_DIR}/../plugins/imageformats/qsvg.dll"
+        "${CMAKE_CURRENT_SOURCE_DIR}/build/bin/imageformats/qsvg.dll"
     ERROR_QUIET)

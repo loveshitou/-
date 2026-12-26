@@ -1,4 +1,5 @@
 #include "pages.h"
+#include <QIcon>
 #include <QComboBox>
 #include <QFrame>
 #include <QGridLayout>
@@ -18,18 +19,23 @@
 #include <QtCharts/QValueAxis>
 #include <algorithm>
 
-static QFrame *chartKpi(const QString &label, QLabel **out, const QString &accent = QString())
+static QFrame *chartKpi(const QString &label, QLabel **out, const QString &icon,
+                        const QString &accent = QString())
 {
     QFrame *f = new QFrame;
     f->setObjectName(accent.isEmpty() ? "kpiCard" : "kpiCard" + accent);
     QVBoxLayout *l = new QVBoxLayout(f);
     l->setContentsMargins(12, 8, 12, 8);
     l->setSpacing(2);
+    QHBoxLayout *top = new QHBoxLayout;
+    QLabel *ic = new QLabel(f);
+    ic->setPixmap(QIcon(icon).pixmap(18, 18));
     QLabel *v = new QLabel("¥0.00", f);
     v->setObjectName(accent.isEmpty() ? "kpiValue" : "kpiValue" + accent);
+    top->addWidget(ic); top->addSpacing(6); top->addWidget(v); top->addStretch();
     QLabel *cap = new QLabel(label, f);
     cap->setObjectName("kpiLabel");
-    l->addWidget(v);
+    l->addLayout(top);
     l->addWidget(cap);
     *out = v;
     return f;
@@ -52,6 +58,8 @@ PageCharts::PageCharts(QWidget *parent) : C6Page(parent)
     m_month = new QLineEdit(this);
     m_month->setText("2026-12");
     QPushButton *btn = new QPushButton(QStringLiteral("刷新图表"), this);
+        btn->setIcon(QIcon(":/icons/act_search_white.svg"));
+        btn->setIconSize(QSize(16, 16));
     btn->setObjectName("primaryBtn");
     top->addWidget(new QLabel("宿舍")); top->addWidget(m_roomSel);
     top->addWidget(new QLabel("月份")); top->addWidget(m_month);
@@ -60,10 +68,10 @@ PageCharts::PageCharts(QWidget *parent) : C6Page(parent)
 
     QHBoxLayout *kpi = new QHBoxLayout;
     kpi->setSpacing(10);
-    kpi->addWidget(chartKpi("当月水费", &m_kpiWater), 1);
-    kpi->addWidget(chartKpi("当月电费", &m_kpiElec, "Purple"), 1);
-    kpi->addWidget(chartKpi("总费用", &m_kpiTotal, "Amber"), 1);
-    kpi->addWidget(chartKpi("已缴金额", &m_kpiPaid, "Green"), 1);
+    kpi->addWidget(chartKpi("当月水费", &m_kpiWater, ":/icons/kpi_water_cyan.svg"), 1);
+    kpi->addWidget(chartKpi("当月电费", &m_kpiElec, ":/icons/kpi_elec_purple.svg", "Purple"), 1);
+    kpi->addWidget(chartKpi("总费用", &m_kpiTotal, ":/icons/kpi_total_amber.svg", "Amber"), 1);
+    kpi->addWidget(chartKpi("已缴金额", &m_kpiPaid, ":/icons/kpi_paid_green.svg", "Green"), 1);
     lay->addLayout(kpi);
 
     m_bar = new QChartView(this);

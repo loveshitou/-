@@ -1,4 +1,5 @@
 #include "pages.h"
+#include <QIcon>
 #include <QComboBox>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -26,6 +27,8 @@ PagePersonal::PagePersonal(QWidget *parent) : C6Page(parent)
     m_roomSel = new QComboBox(this);
     m_studentSel = new QComboBox(this);
     QPushButton *btn = new QPushButton(QStringLiteral("刷新图表"), this);
+        btn->setIcon(QIcon(":/icons/act_search_white.svg"));
+        btn->setIconSize(QSize(16, 16));
     btn->setObjectName("primaryBtn");
     top->addWidget(new QLabel("宿舍")); top->addWidget(m_roomSel);
     top->addWidget(new QLabel("成员")); top->addWidget(m_studentSel);

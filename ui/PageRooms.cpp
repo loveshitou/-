@@ -1,4 +1,5 @@
 #include "pages.h"
+#include <QIcon>
 #include <QComboBox>
 #include <QFormLayout>
 #include <QFrame>
@@ -44,9 +45,15 @@ PageRooms::PageRooms(QWidget *parent) : C6Page(parent)
 
     QHBoxLayout *bl = new QHBoxLayout;
     QPushButton *add = new QPushButton(QStringLiteral("新增宿舍"), grpRooms);
+        add->setIcon(QIcon(":/icons/act_add_cyan.svg"));
+        add->setIconSize(QSize(16, 16));
     add->setObjectName("primaryBtn");
     QPushButton *upd = new QPushButton(QStringLiteral("修改宿舍"), grpRooms);
+        upd->setIcon(QIcon(":/icons/act_switch_cyan.svg"));
+        upd->setIconSize(QSize(16, 16));
     QPushButton *del = new QPushButton(QStringLiteral("删除宿舍"), grpRooms);
+        del->setIcon(QIcon(":/icons/act_trash_pink.svg"));
+        del->setIconSize(QSize(16, 16));
     del->setObjectName("dangerBtn");
     bl->addWidget(add); bl->addWidget(upd); bl->addWidget(del); bl->addStretch();
     gl->addLayout(bl);
@@ -63,6 +70,8 @@ PageRooms::PageRooms(QWidget *parent) : C6Page(parent)
     cl->addWidget(new QLabel("电单价")); cl->addWidget(m_cfgEp);
     cl->addWidget(new QLabel("公共占比 α")); cl->addWidget(m_cfgRatio);
     QPushButton *saveCfg = new QPushButton(QStringLiteral("保存参数"), grpCfg);
+        saveCfg->setIcon(QIcon(":/icons/act_check_green.svg"));
+        saveCfg->setIconSize(QSize(16, 16));
     saveCfg->setObjectName("primaryBtn");
     cl->addWidget(saveCfg);
     lay->addWidget(grpCfg);

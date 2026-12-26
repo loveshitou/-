@@ -1,4 +1,5 @@
 #include "pages.h"
+#include <QIcon>
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -26,6 +27,8 @@ PageCompare::PageCompare(QWidget *parent) : C6Page(parent)
     m_month = new QLineEdit(this);
     m_month->setText("2026-12");
     QPushButton *btn = new QPushButton(QStringLiteral("刷新对比"), this);
+        btn->setIcon(QIcon(":/icons/act_search_white.svg"));
+        btn->setIconSize(QSize(16, 16));
     btn->setObjectName("primaryBtn");
     top->addWidget(new QLabel("宿舍")); top->addWidget(m_roomSel);
     top->addWidget(new QLabel("月份")); top->addWidget(m_month);

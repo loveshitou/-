@@ -2,6 +2,7 @@
 #include "pages.h"
 #include <QButtonGroup>
 #include <QFrame>
+#include <QIcon>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QKeySequence>
@@ -10,8 +11,14 @@
 #include <QStackedWidget>
 #include <QVBoxLayout>
 
+static const char *g_navIcons[11] = {
+    "nav_info", "nav_sliders", "nav_building", "nav_users", "nav_calendar",
+    "nav_meter", "nav_receipt", "nav_compare", "nav_user_chart", "nav_chart", "nav_database"
+};
+
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 {
+    setWindowIcon(QIcon(":/icons/brand_cyan.svg"));
     setWindowTitle(QStringLiteral("C6 宿舍水电费分摊与账单系统 V3.0 — 可视化管理平台"));
     resize(1320, 820);
     setMinimumSize(1100, 700);
@@ -38,9 +45,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     navLay->addSpacing(12);
 
     const char *titles[11] = {
-        "01  系统说明", "02  设置计费参数", "03  宿舍管理", "04  成员与电器", "05  逐日在寝日历",
-        "06  月度抄表录入", "07  账单生成与缴费", "08  算法对比", "09  个人水电消耗",
-        "10  可视化分析", "11  备份与切换宿舍"
+        "系统说明", "设置计费参数", "宿舍管理", "成员与电器", "逐日在寝日历",
+        "月度抄表录入", "账单生成与缴费", "算法对比", "个人水电消耗",
+        "可视化分析", "备份与切换宿舍"
     };
     m_navGroup = new QButtonGroup(this);
     m_navGroup->setExclusive(true);
@@ -48,6 +55,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
         m_navButtons[i] = new QPushButton(QString::fromUtf8(titles[i]), nav);
         m_navButtons[i]->setObjectName("navBtn");
         m_navButtons[i]->setCheckable(true);
+        m_navButtons[i]->setIcon(QIcon(QString(":/icons/%1_gray.svg").arg(g_navIcons[i])));
+        m_navButtons[i]->setIconSize(QSize(20, 20));
         m_navGroup->addButton(m_navButtons[i], i);
         navLay->addWidget(m_navButtons[i]);
     }
@@ -55,6 +64,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 
     QPushButton *logoutBtn = new QPushButton(QStringLiteral("退出登录"), nav);
     logoutBtn->setObjectName("dangerBtn");
+    logoutBtn->setIcon(QIcon(":/icons/act_logout_pink.svg"));
+    logoutBtn->setIconSize(QSize(16, 16));
     connect(logoutBtn, &QPushButton::clicked, this, &MainWindow::onLogout);
     navLay->addWidget(logoutBtn);
     root->addWidget(nav);
@@ -128,6 +139,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 
 void MainWindow::onNavClicked(int id)
 {
+    for (int i = 0; i < 11; ++i) {
+        m_navButtons[i]->setIcon(QIcon(QString(":/icons/%1_%2.svg")
+            .arg(g_navIcons[i], i == id ? "cyan" : "gray")));
+    }
     if (m_lastActiveRoom != c6ui::activeRoom()) {
         m_lastActiveRoom = c6ui::activeRoom();
         for (int i = 0; i < 10; ++i) m_pageWidgets[i]->resetRoom();

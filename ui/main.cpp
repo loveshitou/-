@@ -26,6 +26,7 @@ static void loadTheme(QApplication &app)
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
+    Q_INIT_RESOURCE(resources);
     loadTheme(app);
     QCoreApplication::setOrganizationName("C6Dorm");
     QCoreApplication::setApplicationName("C6Billing_GUI");

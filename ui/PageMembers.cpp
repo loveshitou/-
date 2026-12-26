@@ -1,4 +1,5 @@
 #include "pages.h"
+#include <QIcon>
 #include <QComboBox>
 #include <QGridLayout>
 #include <QGroupBox>
@@ -36,10 +37,16 @@ PageMembers::PageMembers(QWidget *parent) : C6Page(parent)
     m_name = new QLineEdit(grpStu); m_name->setPlaceholderText("姓名");
     m_bed = new QLineEdit(grpStu); m_bed->setPlaceholderText("床位号");
     QPushButton *addS = new QPushButton(QStringLiteral("新增学生"), grpStu);
+        addS->setIcon(QIcon(":/icons/act_add_cyan.svg"));
+        addS->setIconSize(QSize(16, 16));
     addS->setObjectName("primaryBtn");
     QPushButton *delS = new QPushButton(QStringLiteral("删除学生"), grpStu);
+        delS->setIcon(QIcon(":/icons/act_trash_pink.svg"));
+        delS->setIconSize(QSize(16, 16));
     delS->setObjectName("dangerBtn");
     QPushButton *queryS = new QPushButton(QStringLiteral("查在校状态"), grpStu);
+        queryS->setIcon(QIcon(":/icons/act_health_cyan.svg"));
+        queryS->setIconSize(QSize(16, 16));
     sl->addWidget(m_id); sl->addWidget(m_name); sl->addWidget(m_bed);
     sl->addWidget(addS); sl->addWidget(delS); sl->addWidget(queryS);
     connect(queryS, &QPushButton::clicked, this, &PageMembers::onQueryPresence);
@@ -52,8 +59,12 @@ PageMembers::PageMembers(QWidget *parent) : C6Page(parent)
     m_power = new QLineEdit(grpApp); m_power->setPlaceholderText("功率 W");
     m_hours = new QLineEdit(grpApp); m_hours->setPlaceholderText("日均小时");
     QPushButton *addA = new QPushButton(QStringLiteral("登记电器"), grpApp);
+        addA->setIcon(QIcon(":/icons/act_add_cyan.svg"));
+        addA->setIconSize(QSize(16, 16));
     addA->setObjectName("primaryBtn");
     QPushButton *delA = new QPushButton(QStringLiteral("删除电器"), grpApp);
+        delA->setIcon(QIcon(":/icons/act_trash_pink.svg"));
+        delA->setIconSize(QSize(16, 16));
     delA->setObjectName("dangerBtn");
     al->addWidget(m_appId); al->addWidget(m_appName); al->addWidget(m_power);
     al->addWidget(m_hours); al->addWidget(addA); al->addWidget(delA);
