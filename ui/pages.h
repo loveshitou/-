@@ -115,18 +115,13 @@ private:
     QLabel *m_days;
     QLabel *m_kpiDays, *m_kpiRate, *m_kpiSpans, *m_kpiFull;
     QToolButton *m_daysBtn[32];
-    QChartView *m_distChart;      /* 在寝天数分布柱状图 */
     QSpinBox *m_spanStart, *m_spanEnd;
     QListWidget *m_spanList;      /* 当前学生该月离宿区间列表 */
     QStackedWidget *m_views;      /* 成员总览 / 单人编辑 */
     QScrollArea *m_overviewArea;
     QFrame *m_editArea;
     QGridLayout *m_calGrid;       /* 单人日历 7 列网格 */
-    QLabel *m_hintDist;           /* 分布图解读文案 */
     QString m_currentId;
-private:
-    void updateDistChart(const QString &room, const QString &month,
-                         int nDays, int memberCount, int totalDays, int fullCount);
 };
 
 class PageReading : public C6Page

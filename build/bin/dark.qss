@@ -193,7 +193,7 @@ QToolButton#dayCell:checked, QToolButton#dayCell[weekend="1"]:checked {
     color: #00E676;
     border: 1px solid #00E676;
 }
-QToolButton#dayCell[today="1"] { border: 2px solid #00E5FF; }
+QToolButton#dayCell[today="1"], QToolButton#dayCell[today="1"]:checked { border: 2px solid #00E5FF; }
 QToolButton#dayCell[interval="1"] { border-bottom: 3px dotted #FFB300; }
 QLabel#weekHead { color: #8FA8C8; font-size: 11px; font-weight: bold; padding: 2px; }
 QLabel#weekHeadWeekend { color: #FFB300; font-size: 11px; font-weight: bold; padding: 2px; }

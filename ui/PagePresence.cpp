@@ -1,7 +1,4 @@
 #include "pages.h"
-#include "chart_style.h"
-#include <QAbstractAxis>
-#include <QPen>
 #include <QDate>
 #include <algorithm>
 #include <QFrame>
@@ -17,14 +14,6 @@
 #include <QStackedWidget>
 #include <QToolButton>
 #include <QVBoxLayout>
-#include <QtCharts/QBarCategoryAxis>
-#include <QtCharts/QBarSet>
-#include <QtCharts/QChart>
-#include <QtCharts/QChartView>
-#include <QtCharts/QLineSeries>
-#include <QtCharts/QScatterSeries>
-#include <QtCharts/QStackedBarSeries>
-#include <QtCharts/QValueAxis>
 
 static QString monthText(QComboBox *cb)
 {
@@ -240,22 +229,6 @@ PagePresence::PagePresence(QWidget *parent) : C6Page(parent)
     m_views->addWidget(m_editArea);
     lay->addWidget(m_views, 1);
 
-    /* 在寝分布 card */
-    QFrame *distCard = new QFrame(this);
-    distCard->setObjectName("card");
-    QVBoxLayout *distLay = new QVBoxLayout(distCard);
-    QLabel *distTitle = new QLabel(QStringLiteral("在寝天数分布（本宿舍当月）"), distCard);
-    distTitle->setObjectName("cardTitle");
-    m_distChart = new QChartView(distCard);
-    m_distChart->setMinimumHeight(190);
-    m_hintDist = new QLabel(distCard);
-    m_hintDist->setObjectName("hint");
-    m_hintDist->setWordWrap(true);
-    distLay->addWidget(distTitle);
-    distLay->addWidget(m_distChart, 1);
-    distLay->addWidget(m_hintDist);
-    lay->addWidget(distCard);
-
     connect(load, &QPushButton::clicked, this, &PagePresence::onLoad);
     connect(m_studentSel, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &PagePresence::onLoad);
@@ -397,13 +370,9 @@ void PagePresence::onLoad()
         delete item->widget();
         delete item;
     }
-    int fullCount = 0, totalDays = 0, memberCount = 0;
     for (Student *s = g_students; s; s = s->next) {
         if (!room.isEmpty() && QString::fromUtf8(s->roomNo) != room) continue;
         expandPresence(s, mt.data());
-        ++memberCount;
-        totalDays += s->daysPresent;
-        if (s->daysPresent == n) ++fullCount;
         if (m_viewToggle->currentData().toInt() != 0) continue;
 
         QFrame *card = new QFrame(ov);
@@ -445,82 +414,14 @@ void PagePresence::onLoad()
     m_kpiDays->setText(QStringLiteral("%1 / %2 天").arg(cur->daysPresent).arg(n));
     m_kpiRate->setText(QStringLiteral("%1%").arg(rate));
     m_kpiSpans->setText(QString::number(spanIdx));
-    m_kpiFull->setText(QStringLiteral("%1 人").arg(fullCount));
-
-    updateDistChart(room, month, n, memberCount, totalDays, fullCount);
-}
-
-void PagePresence::updateDistChart(const QString &room, const QString &month,
-                                   int nDays, int memberCount, int totalDays, int fullCount)
-{
-    QChart *chart = m_distChart->chart();
-    if (!chart) {
-        chart = new QChart();
-        c6chart::styleChart(chart, QStringLiteral("在寝天数分布"), true);
-        c6chart::styleView(m_distChart);
-        m_distChart->setChart(chart);
-    } else {
-        chart->removeAllSeries();
-        QList<QAbstractAxis *> axes = chart->axes(Qt::Horizontal | Qt::Vertical);
-        for (QAbstractAxis *a : axes) { chart->removeAxis(a); delete a; }
-    }
-    chart->setTitle(QStringLiteral("%1 · %2 在寝天数分布").arg(room, month));
-
-    QByteArray mt = month.toUtf8();
-    QStringList names;
-    int curIdx = -1, idx = 0;
-    QBarSet *others = new QBarSet(QStringLiteral("在宿天数"));
-    QBarSet *curSet = new QBarSet(QStringLiteral("当前成员"));
-    others->setColor(QColor("#2E7CF6"));
-    curSet->setColor(c6chart::CYAN);
-    QScatterSeries *labels = new QScatterSeries();
-    labels->setName(QStringLiteral("数值"));
-    labels->setMarkerSize(0.1);
-    labels->setColor(Qt::transparent);
-    labels->setPointLabelsVisible(true);
-    labels->setPointLabelsFormat(QStringLiteral("@yValue"));
-    labels->setPointLabelsColor(c6chart::TEXT);
-    labels->setPointLabelsFont(QFont(QStringLiteral("Microsoft YaHei"), 9, QFont::Bold));
+    int fullCount = 0;
     for (Student *s = g_students; s; s = s->next) {
         if (!room.isEmpty() && QString::fromUtf8(s->roomNo) != room) continue;
         expandPresence(s, mt.data());
-        if (QString::fromUtf8(s->id) == m_currentId) curIdx = idx;
-        *others << (idx == curIdx ? 0 : s->daysPresent);
-        *curSet << (idx == curIdx ? s->daysPresent : 0);
-        labels->append(idx, s->daysPresent);
-        names << QString::fromUtf8(s->name);
-        ++idx;
+        if (s->daysPresent == n) ++fullCount;
     }
-    QStackedBarSeries *series = new QStackedBarSeries();
-    series->append(others);
-    series->append(curSet);
-    series->setBarWidth(0.58);
+    m_kpiFull->setText(QStringLiteral("%1 人").arg(fullCount));
 
-    double avg = memberCount > 0 ? (double)totalDays / memberCount : 0.0;
-    QLineSeries *avgLine = new QLineSeries();
-    avgLine->setName(QStringLiteral("平均 %1 天").arg(avg, 0, 'f', 1));
-    avgLine->setPen(QPen(c6chart::AMBER, 2, Qt::DashLine));
-    for (int i = 0; i < names.size(); ++i) avgLine->append(i, avg);
-
-    chart->addSeries(series);
-    chart->addSeries(labels);
-    chart->addSeries(avgLine);
-    QBarCategoryAxis *ax = new QBarCategoryAxis();
-    ax->append(names);
-    QValueAxis *ay = new QValueAxis();
-    ay->setMin(0);
-    if (nDays > 0) ay->setMax(nDays);
-    chart->addAxis(ax, Qt::AlignBottom);
-    chart->addAxis(ay, Qt::AlignLeft);
-    series->attachAxis(ax); series->attachAxis(ay);
-    labels->attachAxis(ax); labels->attachAxis(ay);
-    avgLine->attachAxis(ax); avgLine->attachAxis(ay);
-    c6chart::styleAxes(ax, ay, QStringLiteral("在宿天数（天）"));
-
-    m_hintDist->setText(QStringLiteral(
-        "数据口径：按各成员当月 present[31] 统计在宿天数；蓝色为其他成员，青色为当前成员，"
-        "琥珀虚线为本宿舍平均 %1 天（满勤 %2 人）。结合离宿区间可判断出勤差异是否来自整段请假。")
-        .arg(avg, 0, 'f', 1).arg(fullCount));
 }
 
 void PagePresence::onDayToggled()
