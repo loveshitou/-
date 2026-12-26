@@ -192,6 +192,25 @@ QToolButton#dayCell:checked {
     color: #00E676;
     border: 1px solid #00E676;
 }
+QToolButton#dayCell[weekend="1"] { background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #172B44, stop:1 #101E33); }
+QToolButton#dayCell[today="1"] { border: 2px solid #00E5FF; }
+QToolButton#dayCell[interval="1"] { border-bottom: 3px dotted #FFB300; }
+QLabel#weekHead { color: #8FA8C8; font-size: 11px; font-weight: bold; padding: 2px; }
+QLabel#weekHeadWeekend { color: #FFB300; font-size: 11px; font-weight: bold; padding: 2px; }
+QLabel#weekHead[mini="1"], QLabel#weekHeadWeekend[mini="1"] { font-size: 9px; }
+QLabel#calLegend { color: #8FA8C8; font-size: 11px; padding: 2px 0; }
+QToolButton#miniCell {
+    background-color: #162B45;
+    color: #8FA8C8;
+    border: 1px solid #1E3A5F;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: bold;
+}
+QToolButton#miniCell:checked { background-color: #14523B; color: #00E676; border: 1px solid #00E676; }
+QToolButton#miniCell[weekend="1"] { background-color: #132238; }
+QToolButton#miniCell[today="1"] { border: 2px solid #00E5FF; }
+QToolButton#miniCell[interval="1"] { border-bottom: 2px dotted #FFB300; }
 QProgressBar {
     background-color: #070E1A;
     border: 1px solid #1E3A5F;

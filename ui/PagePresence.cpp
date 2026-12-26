@@ -1,140 +1,292 @@
 #include "pages.h"
-#include <QIcon>
+#include "chart_style.h"
+#include <QAbstractAxis>
+#include <QPen>
 #include <QDate>
+#include <algorithm>
 #include <QFrame>
 #include <QGridLayout>
-#include <QGroupBox>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLabel>
-#include <QLineEdit>
 #include <QListWidget>
 #include <QPushButton>
+#include <QScrollArea>
+#include <QSignalBlocker>
 #include <QSpinBox>
+#include <QStackedWidget>
 #include <QToolButton>
-#include <QtCharts/QBarSeries>
-#include <QtCharts/QBarSet>
-#include <QtCharts/QCategoryAxis>
+#include <QVBoxLayout>
 #include <QtCharts/QBarCategoryAxis>
+#include <QtCharts/QBarSet>
 #include <QtCharts/QChart>
 #include <QtCharts/QChartView>
+#include <QtCharts/QLineSeries>
+#include <QtCharts/QScatterSeries>
+#include <QtCharts/QStackedBarSeries>
 #include <QtCharts/QValueAxis>
+
+static QString monthText(QComboBox *cb)
+{
+    return cb->currentText().trimmed();
+}
+
+static bool validMonthStr(const QString &m)
+{
+    return isValidMonth(m.toUtf8().constData()) == 1;
+}
+
+static int weekOffset(const QString &m)
+{
+    if (!validMonthStr(m)) return 0;
+    return QDate(m.left(4).toInt(), m.mid(5, 2).toInt(), 1).dayOfWeek() - 1;
+}
+
+static void addWeekHead(QGridLayout *grid, bool mini = false)
+{
+    const QString w[7] = { "一", "二", "三", "四", "五", "六", "日" };
+    for (int c = 0; c < 7; ++c) {
+        QLabel *l = new QLabel(w[c]);
+        l->setObjectName(c >= 5 ? "weekHeadWeekend" : "weekHead");
+        if (mini) l->setProperty("mini", 1);
+        l->setAlignment(Qt::AlignCenter);
+        grid->addWidget(l, 0, c);
+    }
+}
+
+static QString spanDesc(Student *s, const QString &month, int day)
+{
+    for (LeaveSpan *sp = s->leaves; sp; sp = sp->next) {
+        if (QString::fromUtf8(sp->month) == month && sp->start <= day && day <= sp->end) {
+            return QStringLiteral("离宿区间 %1-%2 ~ %1-%3")
+                .arg(month.mid(5, 2)).arg(sp->start, 2, 10, QChar('0'))
+                .arg(sp->end, 2, 10, QChar('0'));
+        }
+    }
+    return QString();
+}
+
+static void applyCellStyle(QToolButton *b, Student *s, const QString &month, int day)
+{
+    bool present = s->present[day] == 1;
+    QString desc = present ? QString() : spanDesc(s, month, day);
+    QDate today = QDate::currentDate();
+    bool isToday = (today.year() == month.left(4).toInt() &&
+                    today.month() == month.mid(5, 2).toInt() && today.day() == day);
+    b->setChecked(present);
+    b->setProperty("today", isToday ? 1 : 0);
+    b->setProperty("weekend", ((weekOffset(month) + day - 1) % 7) >= 5 ? 1 : 0);
+    b->setProperty("interval", desc.isEmpty() ? 0 : 1);
+    b->setToolTip(QStringLiteral("%1 月 %2 日 · %3%4")
+        .arg(month.mid(5, 2)).arg(day)
+        .arg(present ? QStringLiteral("在寝") : QStringLiteral("离宿"))
+        .arg(desc.isEmpty() ? QString() : (QStringLiteral(" · 来源：") + desc)));
+}
+
+static QFrame *makePresenceKpi(const QString &label, const QString &objName, QLabel **out)
+{
+    QFrame *f = new QFrame;
+    f->setObjectName("kpiCard");
+    QVBoxLayout *l = new QVBoxLayout(f);
+    l->setContentsMargins(12, 10, 12, 10);
+    l->setSpacing(2);
+    QLabel *v = new QLabel("--", f);
+    v->setObjectName(objName);
+    QLabel *cap = new QLabel(label, f);
+    cap->setObjectName("kpiLabel");
+    l->addWidget(v);
+    l->addWidget(cap);
+    *out = v;
+    return f;
+}
 
 PagePresence::PagePresence(QWidget *parent) : C6Page(parent)
 {
     QVBoxLayout *lay = new QVBoxLayout(this);
-    QLabel *title = new QLabel(QStringLiteral("逐日在寝日历、离宿区间与在寝分布"), this);
+    lay->setContentsMargins(6, 6, 6, 6);
+    lay->setSpacing(10);
+
+    QLabel *title = new QLabel(QStringLiteral("逐日在寝日历 · 离宿区间展开 · 在寝分布"), this);
     title->setObjectName("pageTitle");
     lay->addWidget(title);
+    QLabel *sub = new QLabel(QStringLiteral("7 列星期对齐 · 成员总览与单人编辑双视图 · 数据来自 present[31] 与 leaves"), this);
+    sub->setObjectName("hint");
+    lay->addWidget(sub);
 
-    QHBoxLayout *top = new QHBoxLayout;
-    m_roomSel = new QComboBox(this);
-    m_studentSel = new QComboBox(this);
-    m_month = new QLineEdit(this);
-    m_month->setPlaceholderText("YYYY-MM");
-    m_month->setText("2026-12");
-    QPushButton *load = new QPushButton(QStringLiteral("加载日历"), this);
-        load->setIcon(QIcon(":/icons/act_search_white.svg"));
-        load->setIconSize(QSize(16, 16));
+    /* 控制栏 */
+    QFrame *ctrl = new QFrame(this);
+    ctrl->setObjectName("card");
+    QHBoxLayout *top = new QHBoxLayout(ctrl);
+    m_roomSel = new QComboBox(ctrl);
+    m_studentSel = new QComboBox(ctrl);
+    m_monthCombo = new QComboBox(ctrl);
+    m_viewToggle = new QComboBox(ctrl);
+    m_viewToggle->addItem(QStringLiteral("成员总览"), 0);
+    m_viewToggle->addItem(QStringLiteral("单人编辑"), 1);
+    QPushButton *prev = new QPushButton(QStringLiteral("<"), ctrl);
+    QPushButton *next = new QPushButton(QStringLiteral(">"), ctrl);
+    prev->setObjectName("monthBtn"); next->setObjectName("monthBtn");
+    prev->setFixedWidth(30); next->setFixedWidth(30);
+    QPushButton *load = new QPushButton(QStringLiteral("刷新日历"), ctrl);
     load->setObjectName("primaryBtn");
+    load->setIcon(QIcon(":/icons/act_search_white.svg"));
+    load->setIconSize(QSize(16, 16));
     top->addWidget(new QLabel("宿舍")); top->addWidget(m_roomSel);
     top->addWidget(new QLabel("成员")); top->addWidget(m_studentSel);
-    top->addWidget(new QLabel("月份")); top->addWidget(m_month);
-    top->addWidget(load);
-    top->addStretch();
-    lay->addLayout(top);
+    top->addWidget(new QLabel("月份")); top->addWidget(prev);
+    top->addWidget(m_monthCombo); top->addWidget(next);
+    top->addWidget(new QLabel("视图")); top->addWidget(m_viewToggle);
+    top->addWidget(load); top->addStretch();
+    lay->addWidget(ctrl);
 
-    QFrame *calCard = new QFrame(this);
-    calCard->setObjectName("card");
-    QVBoxLayout *calLay = new QVBoxLayout(calCard);
-    QGridLayout *grid = new QGridLayout;
+    /* 4 张 KPI 卡 */
+    QHBoxLayout *kpi = new QHBoxLayout;
+    kpi->setSpacing(10);
+    kpi->addWidget(makePresenceKpi("当前成员在宿天数", "kpiCyan", &m_kpiDays), 1);
+    kpi->addWidget(makePresenceKpi("在寝率", "kpiGreen", &m_kpiRate), 1);
+    kpi->addWidget(makePresenceKpi("离宿区间数", "kpiPurple", &m_kpiSpans), 1);
+    kpi->addWidget(makePresenceKpi("本宿舍满勤人数", "kpiAmber", &m_kpiFull), 1);
+    lay->addLayout(kpi);
+
+    /* 双视图：成员总览 / 单人编辑 */
+    m_views = new QStackedWidget(this);
+    m_overviewArea = new QScrollArea(m_views);
+    m_overviewArea->setWidgetResizable(true);
+    m_overviewArea->setFrameShape(QFrame::NoFrame);
+    QWidget *overviewContent = new QWidget(m_overviewArea);
+    m_overviewArea->setWidget(overviewContent);
+    m_views->addWidget(m_overviewArea);
+
+    m_editArea = new QFrame(m_views);
+    m_editArea->setObjectName("card");
+    QVBoxLayout *editLay = new QVBoxLayout(m_editArea);
+    QLabel *calTitle = new QLabel(QStringLiteral("单人精细编辑 · 点击日期切换在寝标记"), m_editArea);
+    calTitle->setObjectName("cardTitle");
+    editLay->addWidget(calTitle);
+
+    m_calGrid = new QGridLayout;
+    m_calGrid->setHorizontalSpacing(6);
+    m_calGrid->setVerticalSpacing(6);
+    addWeekHead(m_calGrid);
     for (int d = 1; d <= 31; ++d) {
-        m_daysBtn[d] = new QToolButton(calCard);
+        m_daysBtn[d] = new QToolButton(m_editArea);
         m_daysBtn[d]->setObjectName("dayCell");
         m_daysBtn[d]->setCheckable(true);
         m_daysBtn[d]->setProperty("day", d);
         m_daysBtn[d]->setText(QString::number(d));
-        m_daysBtn[d]->setMinimumSize(64, 50);
-        m_daysBtn[d]->setToolTip(QStringLiteral("%1 日：在寝/不在寝").arg(d));
-        grid->addWidget(m_daysBtn[d], (d - 1) / 8, (d - 1) % 8);
+        m_daysBtn[d]->setMinimumSize(56, 48);
         connect(m_daysBtn[d], &QToolButton::clicked, this, &PagePresence::onDayToggled);
     }
-    calLay->addLayout(grid);
+    editLay->addLayout(m_calGrid);
+
+    QLabel *legend = new QLabel(QStringLiteral("图例：绿=在寝 · 灰蓝=离宿 · 青框=今天 · 周末浅底 · 右下圆点=离宿区间来源；重复点击同一区间天然幂等"), m_editArea);
+    legend->setObjectName("calLegend");
+    editLay->addWidget(legend);
 
     QHBoxLayout *bottom = new QHBoxLayout;
-    m_days = new QLabel(calCard);
-    QPushButton *allOn = new QPushButton(QStringLiteral("整月全在寝"), calCard);
-        allOn->setIcon(QIcon(":/icons/act_check_green.svg"));
-        allOn->setIconSize(QSize(16, 16));
+    m_days = new QLabel(m_editArea);
+    QPushButton *allOn = new QPushButton(QStringLiteral("整月全在寝"), m_editArea);
     allOn->setObjectName("successBtn");
-    QPushButton *allOff = new QPushButton(QStringLiteral("整月全离宿"), calCard);
-        allOff->setIcon(QIcon(":/icons/act_trash_pink.svg"));
-        allOff->setIconSize(QSize(16, 16));
+    allOn->setIcon(QIcon(":/icons/act_check_green.svg"));
+    allOn->setIconSize(QSize(16, 16));
+    QPushButton *allOff = new QPushButton(QStringLiteral("整月全离宿"), m_editArea);
     allOff->setObjectName("dangerBtn");
-    QPushButton *scan = new QPushButton(QStringLiteral("模拟扫码确认在校"), calCard);
-        scan->setIcon(QIcon(":/icons/act_check_green.svg"));
-        scan->setIconSize(QSize(16, 16));
+    allOff->setIcon(QIcon(":/icons/act_trash_pink.svg"));
+    allOff->setIconSize(QSize(16, 16));
+    QPushButton *scan = new QPushButton(QStringLiteral("模拟扫码确认在校"), m_editArea);
+    scan->setIcon(QIcon(":/icons/act_check_green.svg"));
+    scan->setIconSize(QSize(16, 16));
     scan->setToolTip(QStringLiteral("模拟交互（无硬件对接）：切换当天在寝标记，调用 setDailyPresence"));
     bottom->addWidget(m_days);
     bottom->addStretch();
     bottom->addWidget(allOn);
     bottom->addWidget(allOff);
     bottom->addWidget(scan);
-    calLay->addLayout(bottom);
-    lay->addWidget(calCard);
+    editLay->addLayout(bottom);
 
-    /* F-01：按起止日录入/删除离宿区间（调用现成 addLeaveSpan / deleteLeaveSpan） */
-    QGroupBox *spanGrp = new QGroupBox(QStringLiteral("按起止日录入与删除离宿区间"), this);
-    QHBoxLayout *spanLay = new QHBoxLayout(spanGrp);
-    m_spanStart = new QSpinBox(spanGrp);
-    m_spanEnd = new QSpinBox(spanGrp);
+    QFrame *spanCard = new QFrame(m_editArea);
+    spanCard->setObjectName("card");
+    QVBoxLayout *spanLay = new QVBoxLayout(spanCard);
+    QLabel *spanTitle = new QLabel(QStringLiteral("按起止日录入与删除离宿区间"), spanCard);
+    spanTitle->setObjectName("cardTitle");
+    QHBoxLayout *spanRow = new QHBoxLayout;
+    m_spanStart = new QSpinBox(spanCard);
+    m_spanEnd = new QSpinBox(spanCard);
     m_spanStart->setRange(1, 31); m_spanEnd->setRange(1, 31);
     m_spanStart->setValue(10); m_spanEnd->setValue(16);
-    QPushButton *addSpan = new QPushButton(QStringLiteral("录入离宿区间"), spanGrp);
-        addSpan->setIcon(QIcon(":/icons/act_add_cyan.svg"));
-        addSpan->setIconSize(QSize(16, 16));
+    QPushButton *addSpan = new QPushButton(QStringLiteral("录入离宿区间"), spanCard);
     addSpan->setObjectName("primaryBtn");
-    QPushButton *delSpan = new QPushButton(QStringLiteral("删除选中区间"), spanGrp);
-        delSpan->setIcon(QIcon(":/icons/act_trash_pink.svg"));
-        delSpan->setIconSize(QSize(16, 16));
+    addSpan->setIcon(QIcon(":/icons/act_add_cyan.svg"));
+    addSpan->setIconSize(QSize(16, 16));
+    QPushButton *delSpan = new QPushButton(QStringLiteral("删除选中区间"), spanCard);
     delSpan->setObjectName("dangerBtn");
-    m_spanList = new QListWidget(spanGrp);
-    m_spanList->setMaximumHeight(84);
-    spanLay->addWidget(new QLabel("起始日")); spanLay->addWidget(m_spanStart);
-    spanLay->addWidget(new QLabel("结束日")); spanLay->addWidget(m_spanEnd);
-    spanLay->addWidget(addSpan); spanLay->addWidget(delSpan);
-    spanLay->addWidget(m_spanList, 1);
-    lay->addWidget(spanGrp);
+    delSpan->setIcon(QIcon(":/icons/act_trash_pink.svg"));
+    delSpan->setIconSize(QSize(16, 16));
+    m_spanList = new QListWidget(spanCard);
+    m_spanList->setMaximumHeight(110);
+    spanRow->addWidget(new QLabel("起始日")); spanRow->addWidget(m_spanStart);
+    spanRow->addWidget(new QLabel("结束日")); spanRow->addWidget(m_spanEnd);
+    spanRow->addWidget(addSpan); spanRow->addWidget(delSpan);
+    spanLay->addWidget(spanTitle);
+    spanLay->addLayout(spanRow);
+    spanLay->addWidget(m_spanList);
+    editLay->addWidget(spanCard);
+    m_views->addWidget(m_editArea);
+    lay->addWidget(m_views, 1);
 
-    QLabel *ct = new QLabel(QStringLiteral("在寝天数分布（本宿舍当月）"), this);
-    ct->setObjectName("cardTitle");
-    lay->addWidget(ct);
-    m_distChart = new QChartView(this);
-    m_distChart->setRenderHint(QPainter::Antialiasing);
-    m_distChart->setMinimumHeight(170);
-    lay->addWidget(m_distChart, 1);
+    /* 在寝分布 card */
+    QFrame *distCard = new QFrame(this);
+    distCard->setObjectName("card");
+    QVBoxLayout *distLay = new QVBoxLayout(distCard);
+    QLabel *distTitle = new QLabel(QStringLiteral("在寝天数分布（本宿舍当月）"), distCard);
+    distTitle->setObjectName("cardTitle");
+    m_distChart = new QChartView(distCard);
+    m_distChart->setMinimumHeight(190);
+    m_hintDist = new QLabel(distCard);
+    m_hintDist->setObjectName("hint");
+    m_hintDist->setWordWrap(true);
+    distLay->addWidget(distTitle);
+    distLay->addWidget(m_distChart, 1);
+    distLay->addWidget(m_hintDist);
+    lay->addWidget(distCard);
 
     connect(load, &QPushButton::clicked, this, &PagePresence::onLoad);
     connect(m_studentSel, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &PagePresence::onLoad);
+    connect(m_roomSel, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &PagePresence::onLoad);
+    connect(m_monthCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &PagePresence::onMonthChanged);
+    connect(m_viewToggle, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &PagePresence::onViewChanged);
+    connect(prev, &QPushButton::clicked, this, [this]() {
+        QSignalBlocker b(m_monthCombo);
+        m_monthCombo->setCurrentIndex(std::max(0, m_monthCombo->currentIndex() - 1));
+        onLoad();
+    });
+    connect(next, &QPushButton::clicked, this, [this]() {
+        QSignalBlocker b(m_monthCombo);
+        m_monthCombo->setCurrentIndex(std::min(m_monthCombo->count() - 1, m_monthCombo->currentIndex() + 1));
+        onLoad();
+    });
     connect(allOn, &QPushButton::clicked, this, &PagePresence::onAllOn);
     connect(allOff, &QPushButton::clicked, this, &PagePresence::onAllOff);
     connect(addSpan, &QPushButton::clicked, this, &PagePresence::onAddSpan);
     connect(delSpan, &QPushButton::clicked, this, &PagePresence::onDeleteSpan);
     connect(scan, &QPushButton::clicked, this, [this]() {
-        if (!c6ui::validMonthInput(m_month, this)) return;
-        QByteArray room = c6ui::currentRoom(m_roomSel).toUtf8();
-        QByteArray month = m_month->text().trimmed().toUtf8();
+        QString month = monthText(m_monthCombo);
+        if (!validMonthStr(month)) return;
+        QByteArray mt = month.toUtf8();
         QDate today = QDate::currentDate();
-        int day = (today.toString("yyyy-MM") == QString::fromUtf8(month.data()))
-                      ? today.day() : 15;
+        int day = (today.toString("yyyy-MM") == month) ? today.day() : 15;
         Student *s = findStudent(m_currentId.toUtf8().constData());
-        expandPresence(s, month.data());
-        int next = (s && day >= 1 && day <= 31 && s->present[day]) ? 0 : 1;
-        int rc = setDailyPresence(room.data(), m_currentId.toUtf8().constData(),
-                                  month.data(), day, next);
+        expandPresence(s, mt.data());
+        int nextVal = (s && day >= 1 && day <= 31 && s->present[day]) ? 0 : 1;
+        int rc = setDailyPresence(c6ui::currentRoom(m_roomSel).toUtf8().constData(),
+                                  m_currentId.toUtf8().constData(), mt.data(), day, nextVal);
         if (rc != 0) { c6ui::warnErr(this, rc); return; }
         c6ui::info(this, QStringLiteral("模拟扫码完成：%1 日已设为%2（无硬件对接）")
-                   .arg(day).arg(next ? "在寝" : "不在寝"));
+                   .arg(day).arg(nextVal ? QStringLiteral("在寝") : QStringLiteral("不在寝")));
         onLoad();
     });
 }
@@ -142,9 +294,10 @@ PagePresence::PagePresence(QWidget *parent) : C6Page(parent)
 void PagePresence::refresh()
 {
     c6ui::fillRooms(m_roomSel, c6ui::activeRoom());
+    QString room = c6ui::currentRoom(m_roomSel);
+    QString prevId = m_studentSel->currentData().toString();
     QSignalBlocker blocker(m_studentSel);
     m_studentSel->clear();
-    QString room = c6ui::currentRoom(m_roomSel);
     for (Student *s = g_students; s; s = s->next) {
         if (c6ui::isMember() && QString::fromUtf8(s->id) != QString::fromUtf8(g_currentUser->username))
             continue;
@@ -152,78 +305,226 @@ void PagePresence::refresh()
         m_studentSel->addItem(QString::fromUtf8(s->id) + " " + QString::fromUtf8(s->name),
                               QString::fromUtf8(s->id));
     }
+    int idx = m_studentSel->findData(prevId);
+    if (idx >= 0) m_studentSel->setCurrentIndex(idx);
     blocker.unblock();
+
+    /* 月份下拉由真实抄表月份填充，默认最新月 */
+    QStringList months;
+    for (Reading *r = g_readings; r; r = r->next) {
+        if (!room.isEmpty() && QString::fromUtf8(r->roomNo) != room) continue;
+        QString m = QString::fromUtf8(r->month);
+        if (!months.contains(m)) months << m;
+    }
+    if (months.isEmpty()) months << c6ui::latestMonth();
+    months.sort();
+    QString keepMonth = m_monthCombo->currentText().trimmed();
+    QSignalBlocker mb(m_monthCombo);
+    m_monthCombo->clear();
+    m_monthCombo->addItems(months);
+    int mi = m_monthCombo->findText(keepMonth);
+    m_monthCombo->setCurrentIndex(mi >= 0 ? mi : m_monthCombo->count() - 1);
+    mb.unblock();
+    onLoad();
+}
+
+void PagePresence::onMonthChanged()
+{
+    onLoad();
+}
+
+void PagePresence::onViewChanged()
+{
+    m_views->setCurrentIndex(m_viewToggle->currentData().toInt());
     onLoad();
 }
 
 void PagePresence::onLoad()
 {
-    if (!c6ui::validMonthInput(m_month, this)) return;
+    QString month = monthText(m_monthCombo);
+    if (!validMonthStr(month)) return;
+    QByteArray mt = month.toUtf8();
+    int n = daysInMonth(mt.data());
+    QString room = c6ui::currentRoom(m_roomSel);
     m_currentId = m_studentSel->currentData().toString();
-    Student *s = findStudent(m_currentId.toUtf8().constData());
-    if (!s) { m_days->setText(QStringLiteral("请选择学生")); m_spanList->clear(); return; }
-    QByteArray month = m_month->text().trimmed().toUtf8();
-    expandPresence(s, month.data());
-    int n = daysInMonth(month.data());
+    Student *cur = findStudent(m_currentId.toUtf8().constData());
+    if (!cur) { m_days->setText(QStringLiteral("请选择学生")); return; }
+    expandPresence(cur, mt.data());
+
+    /* 单人编辑日历：7 列真实星期对齐 */
+    int off = weekOffset(month);
     for (int d = 1; d <= 31; ++d) {
-        m_daysBtn[d]->setEnabled(d >= 1 && d <= n);
-        m_daysBtn[d]->setVisible(d <= n);
-        m_daysBtn[d]->setChecked(d >= 1 && d <= n && s->present[d] == 1);
+        QToolButton *b = m_daysBtn[d];
+        if (d > n) { b->hide(); continue; }
+        int pos = off + d - 1;
+        m_calGrid->addWidget(b, 1 + pos / 7, pos % 7);
+        b->show();
+        applyCellStyle(b, cur, month, d);
     }
     m_days->setText(QStringLiteral("%1 · %2 在宿 %3 / %4 天")
-        .arg(m_currentId, m_month->text().trimmed()).arg(s->daysPresent).arg(n));
+        .arg(m_currentId, month).arg(cur->daysPresent).arg(n));
 
-    /* 刷新该生该月离宿区间列表（序号与 deleteLeaveSpan 的 index 一致） */
+    /* 当前成员离宿区间列表 */
     m_spanList->clear();
-    int idx = 0;
-    for (LeaveSpan *sp = s->leaves; sp; sp = sp->next) {
-        if (QString::fromUtf8(sp->month) != QString::fromUtf8(month.data())) continue;
-        ++idx;
+    int spanIdx = 0;
+    for (LeaveSpan *sp = cur->leaves; sp; sp = sp->next) {
+        if (QString::fromUtf8(sp->month) != month) continue;
+        ++spanIdx;
         QListWidgetItem *item = new QListWidgetItem(
-            QString("%1. %2-%3 ~ %2-%4").arg(idx)
-                .arg(QString::fromUtf8(month.data()).mid(5, 2))
-                .arg(sp->start, 2, 10, QChar('0'))
+            QString("%1. %2-%3 ~ %2-%4").arg(spanIdx)
+                .arg(month.mid(5, 2)).arg(sp->start, 2, 10, QChar('0'))
                 .arg(sp->end, 2, 10, QChar('0')));
-        item->setData(Qt::UserRole, idx);
+        item->setData(Qt::UserRole, spanIdx);
         m_spanList->addItem(item);
     }
+    if (spanIdx == 0) m_spanList->addItem(QStringLiteral("暂无离宿区间，点击右侧录入"));
 
-    /* 在寝天数分布柱状图 */
-    QBarSet *set = new QBarSet(QStringLiteral("在宿天数"));
-    set->setColor(QColor("#00E676"));
-    QStringList names;
-    QString room = c6ui::currentRoom(m_roomSel);
-    for (Student *st = g_students; st; st = st->next) {
-        if (!room.isEmpty() && QString::fromUtf8(st->roomNo) != room) continue;
-        expandPresence(st, month.data());
-        *set << st->daysPresent;
-        names << QString::fromUtf8(st->name);
+    /* 成员总览卡片（每人一张 7 列星期日历） */
+    QWidget *ov = m_overviewArea->widget();
+    QVBoxLayout *ovLay = qobject_cast<QVBoxLayout *>(ov->layout());
+    if (!ovLay) {
+        ovLay = new QVBoxLayout(ov);
+        ovLay->setContentsMargins(4, 4, 4, 4);
     }
-    QBarSeries *series = new QBarSeries();
-    if (names.size() > 0) series->append(set);
-    else delete set;
-    QChart *chart = new QChart();
-    chart->setTitle(QStringLiteral("%1 · %2 各成员在寝天数").arg(room, QString::fromUtf8(month.data())));
+    while (QLayoutItem *item = ovLay->takeAt(0)) {
+        delete item->widget();
+        delete item;
+    }
+    int fullCount = 0, totalDays = 0, memberCount = 0;
+    for (Student *s = g_students; s; s = s->next) {
+        if (!room.isEmpty() && QString::fromUtf8(s->roomNo) != room) continue;
+        expandPresence(s, mt.data());
+        ++memberCount;
+        totalDays += s->daysPresent;
+        if (s->daysPresent == n) ++fullCount;
+        if (m_viewToggle->currentData().toInt() != 0) continue;
+
+        QFrame *card = new QFrame(ov);
+        card->setObjectName("card");
+        QVBoxLayout *cl = new QVBoxLayout(card);
+        int rate = n > 0 ? s->daysPresent * 100 / n : 0;
+        QLabel *ct = new QLabel(QStringLiteral("%1（%2）· 在宿 %3 / %4 天 · 在寝率 %5%")
+            .arg(QString::fromUtf8(s->name), QString::fromUtf8(s->id))
+            .arg(s->daysPresent).arg(n).arg(rate), card);
+        ct->setObjectName("cardTitle");
+        cl->addWidget(ct);
+        QGridLayout *mg = new QGridLayout;
+        mg->setHorizontalSpacing(4);
+        mg->setVerticalSpacing(4);
+        addWeekHead(mg, true);
+        int moff = weekOffset(month);
+        for (int d = 1; d <= n; ++d) {
+            QToolButton *b = new QToolButton(card);
+            b->setObjectName("miniCell");
+            b->setCheckable(true);
+            b->setText(QString::number(d));
+            b->setMinimumSize(38, 34);
+            applyCellStyle(b, s, month, d);
+            int pos = moff + d - 1;
+            mg->addWidget(b, 1 + pos / 7, pos % 7);
+            QString sid = QString::fromUtf8(s->id);
+            connect(b, &QToolButton::clicked, this, [this, sid]() {
+                selectStudent(sid);
+                m_viewToggle->setCurrentIndex(1);
+            });
+        }
+        cl->addLayout(mg);
+        ovLay->addWidget(card);
+    }
+    ovLay->addStretch();
+
+    /* KPI 条 */
+    int rate = n > 0 ? cur->daysPresent * 100 / n : 0;
+    m_kpiDays->setText(QStringLiteral("%1 / %2 天").arg(cur->daysPresent).arg(n));
+    m_kpiRate->setText(QStringLiteral("%1%").arg(rate));
+    m_kpiSpans->setText(QString::number(spanIdx));
+    m_kpiFull->setText(QStringLiteral("%1 人").arg(fullCount));
+
+    updateDistChart(room, month, n, memberCount, totalDays, fullCount);
+}
+
+void PagePresence::updateDistChart(const QString &room, const QString &month,
+                                   int nDays, int memberCount, int totalDays, int fullCount)
+{
+    QChart *chart = m_distChart->chart();
+    if (!chart) {
+        chart = new QChart();
+        c6chart::styleChart(chart, QStringLiteral("在寝天数分布"), true);
+        c6chart::styleView(m_distChart);
+        m_distChart->setChart(chart);
+    } else {
+        chart->removeAllSeries();
+        QList<QAbstractAxis *> axes = chart->axes(Qt::Horizontal | Qt::Vertical);
+        for (QAbstractAxis *a : axes) { chart->removeAxis(a); delete a; }
+    }
+    chart->setTitle(QStringLiteral("%1 · %2 在寝天数分布").arg(room, month));
+
+    QByteArray mt = month.toUtf8();
+    QStringList names;
+    int curIdx = -1, idx = 0;
+    QBarSet *others = new QBarSet(QStringLiteral("在宿天数"));
+    QBarSet *curSet = new QBarSet(QStringLiteral("当前成员"));
+    others->setColor(QColor("#2E7CF6"));
+    curSet->setColor(c6chart::CYAN);
+    QScatterSeries *labels = new QScatterSeries();
+    labels->setName(QStringLiteral("数值"));
+    labels->setMarkerSize(0.1);
+    labels->setColor(Qt::transparent);
+    labels->setPointLabelsVisible(true);
+    labels->setPointLabelsFormat(QStringLiteral("@yValue"));
+    labels->setPointLabelsColor(c6chart::TEXT);
+    labels->setPointLabelsFont(QFont(QStringLiteral("Microsoft YaHei"), 9, QFont::Bold));
+    for (Student *s = g_students; s; s = s->next) {
+        if (!room.isEmpty() && QString::fromUtf8(s->roomNo) != room) continue;
+        expandPresence(s, mt.data());
+        if (QString::fromUtf8(s->id) == m_currentId) curIdx = idx;
+        *others << (idx == curIdx ? 0 : s->daysPresent);
+        *curSet << (idx == curIdx ? s->daysPresent : 0);
+        labels->append(idx, s->daysPresent);
+        names << QString::fromUtf8(s->name);
+        ++idx;
+    }
+    QStackedBarSeries *series = new QStackedBarSeries();
+    series->append(others);
+    series->append(curSet);
+    series->setBarWidth(0.58);
+
+    double avg = memberCount > 0 ? (double)totalDays / memberCount : 0.0;
+    QLineSeries *avgLine = new QLineSeries();
+    avgLine->setName(QStringLiteral("平均 %1 天").arg(avg, 0, 'f', 1));
+    avgLine->setPen(QPen(c6chart::AMBER, 2, Qt::DashLine));
+    for (int i = 0; i < names.size(); ++i) avgLine->append(i, avg);
+
     chart->addSeries(series);
+    chart->addSeries(labels);
+    chart->addSeries(avgLine);
     QBarCategoryAxis *ax = new QBarCategoryAxis();
     ax->append(names);
-    series->attachAxis(ax);
     QValueAxis *ay = new QValueAxis();
-    ay->setTitleText(QStringLiteral("天数")); ay->setMin(0);
-    if (n > 0) ay->setMax(n);
-    series->attachAxis(ay);
-    chart->legend()->setVisible(false);
-    m_distChart->setChart(chart);
+    ay->setMin(0);
+    if (nDays > 0) ay->setMax(nDays);
+    chart->addAxis(ax, Qt::AlignBottom);
+    chart->addAxis(ay, Qt::AlignLeft);
+    series->attachAxis(ax); series->attachAxis(ay);
+    labels->attachAxis(ax); labels->attachAxis(ay);
+    avgLine->attachAxis(ax); avgLine->attachAxis(ay);
+    c6chart::styleAxes(ax, ay, QStringLiteral("在宿天数（天）"));
+
+    m_hintDist->setText(QStringLiteral(
+        "数据口径：按各成员当月 present[31] 统计在宿天数；蓝色为其他成员，青色为当前成员，"
+        "琥珀虚线为本宿舍平均 %1 天（满勤 %2 人）。结合离宿区间可判断出勤差异是否来自整段请假。")
+        .arg(avg, 0, 'f', 1).arg(fullCount));
 }
 
 void PagePresence::onDayToggled()
 {
-    if (!c6ui::validMonthInput(m_month, this)) return;
+    QString month = monthText(m_monthCombo);
+    if (!validMonthStr(month)) return;
     int day = sender()->property("day").toInt();
     if (day < 1 || day > 31) return;
     int rc = setDailyPresence(c6ui::currentRoom(m_roomSel).toUtf8().constData(),
                               m_currentId.toUtf8().constData(),
-                              m_month->text().trimmed().toUtf8().constData(),
+                              month.toUtf8().constData(),
                               day, m_daysBtn[day]->isChecked() ? 1 : 0);
     if (rc != 0) { c6ui::warnErr(this, rc); onLoad(); return; }
     onLoad();
@@ -231,30 +532,33 @@ void PagePresence::onDayToggled()
 
 void PagePresence::onAllOn()
 {
-    if (!c6ui::validMonthInput(m_month, this)) return;
+    QString month = monthText(m_monthCombo);
+    if (!validMonthStr(month)) return;
     int rc = setAllPresence(c6ui::currentRoom(m_roomSel).toUtf8().constData(),
                             m_currentId.toUtf8().constData(),
-                            m_month->text().trimmed().toUtf8().constData(), 1);
+                            month.toUtf8().constData(), 1);
     if (rc != 0) { c6ui::warnErr(this, rc); return; }
     onLoad();
 }
 
 void PagePresence::onAllOff()
 {
-    if (!c6ui::validMonthInput(m_month, this)) return;
+    QString month = monthText(m_monthCombo);
+    if (!validMonthStr(month)) return;
     int rc = setAllPresence(c6ui::currentRoom(m_roomSel).toUtf8().constData(),
                             m_currentId.toUtf8().constData(),
-                            m_month->text().trimmed().toUtf8().constData(), 0);
+                            month.toUtf8().constData(), 0);
     if (rc != 0) { c6ui::warnErr(this, rc); return; }
     onLoad();
 }
 
 void PagePresence::onAddSpan()
 {
-    if (!c6ui::validMonthInput(m_month, this)) return;
+    QString month = monthText(m_monthCombo);
+    if (!validMonthStr(month)) return;
     if (m_currentId.isEmpty()) { c6ui::warn(this, QStringLiteral("请先选择学生")); return; }
     int rc = addLeaveSpan(c6ui::currentRoom(m_roomSel).toUtf8().constData(),
-                          m_month->text().trimmed().toUtf8().constData(),
+                          month.toUtf8().constData(),
                           m_currentId.toUtf8().constData(),
                           m_spanStart->value(), m_spanEnd->value());
     if (rc != 0) { c6ui::warnErr(this, rc); return; }
@@ -265,11 +569,14 @@ void PagePresence::onAddSpan()
 
 void PagePresence::onDeleteSpan()
 {
-    if (!c6ui::validMonthInput(m_month, this)) return;
+    QString month = monthText(m_monthCombo);
+    if (!validMonthStr(month)) return;
     QListWidgetItem *item = m_spanList->currentItem();
-    if (!item) { c6ui::warn(this, QStringLiteral("请先选中要删除的离宿区间")); return; }
+    if (!item || !item->data(Qt::UserRole).isValid()) {
+        c6ui::warn(this, QStringLiteral("请先选中要删除的离宿区间")); return;
+    }
     int rc = deleteLeaveSpan(c6ui::currentRoom(m_roomSel).toUtf8().constData(),
-                             m_month->text().trimmed().toUtf8().constData(),
+                             month.toUtf8().constData(),
                              m_currentId.toUtf8().constData(),
                              item->data(Qt::UserRole).toInt());
     if (rc != 0) { c6ui::warnErr(this, rc); return; }
