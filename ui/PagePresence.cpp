@@ -141,19 +141,18 @@ PagePresence::PagePresence(QWidget *parent) : C6Page(parent)
 
     /* 双视图：成员总览 / 单人编辑 */
     m_views = new QStackedWidget(this);
+    m_views->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     m_overviewArea = new QScrollArea(m_views);
     m_overviewArea->setWidgetResizable(true);
     m_overviewArea->setFrameShape(QFrame::NoFrame);
+    m_overviewArea->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     QWidget *overviewContent = new QWidget(m_overviewArea);
     m_overviewArea->setWidget(overviewContent);
     m_views->addWidget(m_overviewArea);
 
-    QScrollArea *editScroll = new QScrollArea(m_views);
-    editScroll->setWidgetResizable(true);
-    editScroll->setFrameShape(QFrame::NoFrame);
-    m_editArea = new QFrame(editScroll);
+    m_editArea = new QFrame(m_views);
     m_editArea->setObjectName("card");
-    editScroll->setWidget(m_editArea);
+    m_editArea->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     QVBoxLayout *editLay = new QVBoxLayout(m_editArea);
     QLabel *calTitle = new QLabel(QStringLiteral("单人精细编辑 · 点击日期切换在寝标记"), m_editArea);
     calTitle->setObjectName("cardTitle");
@@ -162,6 +161,7 @@ PagePresence::PagePresence(QWidget *parent) : C6Page(parent)
     m_calGrid = new QGridLayout;
     m_calGrid->setHorizontalSpacing(6);
     m_calGrid->setVerticalSpacing(6);
+    for (int c = 0; c < 7; ++c) m_calGrid->setColumnStretch(c, 1);
     addWeekHead(m_calGrid);
     for (int d = 1; d <= 31; ++d) {
         m_daysBtn[d] = new QToolButton(m_editArea);
@@ -170,6 +170,7 @@ PagePresence::PagePresence(QWidget *parent) : C6Page(parent)
         m_daysBtn[d]->setProperty("day", d);
         m_daysBtn[d]->setText(QString::number(d));
         m_daysBtn[d]->setMinimumSize(56, 48);
+        m_daysBtn[d]->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
         connect(m_daysBtn[d], &QToolButton::clicked, this, &PagePresence::onDayToggled);
     }
     editLay->addLayout(m_calGrid);
@@ -387,6 +388,7 @@ void PagePresence::onLoad()
         QGridLayout *mg = new QGridLayout;
         mg->setHorizontalSpacing(4);
         mg->setVerticalSpacing(4);
+        for (int c = 0; c < 7; ++c) mg->setColumnStretch(c, 1);
         addWeekHead(mg, true);
         int moff = weekOffset(month);
         for (int d = 1; d <= n; ++d) {
