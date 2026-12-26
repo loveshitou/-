@@ -51,6 +51,7 @@ void PageCompare::refresh()
 
 void PageCompare::onRefresh()
 {
+    if (!c6ui::validMonthInput(m_month, this)) return;
     RuleCompareOut out[32];
     int n = compareAllocationRules(c6ui::currentRoom(m_roomSel).toUtf8().constData(),
                                    m_month->text().trimmed().toUtf8().constData(), out, 32);

@@ -4,7 +4,9 @@
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QKeySequence>
 #include <QPushButton>
+#include <QShortcut>
 #include <QStackedWidget>
 #include <QVBoxLayout>
 
@@ -93,21 +95,33 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     root->addWidget(right, 1);
     setCentralWidget(central);
 
-    /* 按角色隐藏导航项（仅友好性，业务层仍做权限拦截） */
-    bool adminSide = c6ui::isAdminSide();
-    m_navButtons[1]->setVisible(adminSide);
-    m_navButtons[2]->setVisible(adminSide);
-    m_navButtons[3]->setVisible(adminSide);
-    m_navButtons[5]->setVisible(adminSide);
-    m_navButtons[10]->setVisible(adminSide);
+    /* 按 hasPermission 统一口径隐藏导航项（仅友好性，业务层仍做权限拦截） */
+    m_navButtons[1]->setVisible(hasPermission(g_currentUser, PERM_ROOM_MANAGE) == 1);
+    m_navButtons[2]->setVisible(hasPermission(g_currentUser, PERM_ROOM_MANAGE) == 1);
+    m_navButtons[3]->setVisible(hasPermission(g_currentUser, PERM_MEMBER_MANAGE) == 1);
+    m_navButtons[4]->setVisible(hasPermission(g_currentUser, PERM_SELF_PRESENCE) == 1 ||
+                                hasPermission(g_currentUser, PERM_RECORD_INPUT) == 1);
+    m_navButtons[5]->setVisible(hasPermission(g_currentUser, PERM_RECORD_INPUT) == 1);
+    m_navButtons[6]->setVisible(hasPermission(g_currentUser, PERM_VIEW_OWN) == 1);
+    m_navButtons[7]->setVisible(hasPermission(g_currentUser, PERM_VIEW_OWN) == 1);
+    m_navButtons[8]->setVisible(hasPermission(g_currentUser, PERM_VIEW_OWN) == 1);
+    m_navButtons[9]->setVisible(hasPermission(g_currentUser, PERM_VIEW_OWN) == 1);
+    m_navButtons[10]->setVisible(hasPermission(g_currentUser, PERM_DATA_BACKUP) == 1);
     m_userInfo->setText(QStringLiteral("当前用户：%1  |  权限由业务层统一校验")
         .arg(g_currentUser ? QString::fromUtf8(g_currentUser->username) : QString()));
 
     connect(qobject_cast<PageBills *>(m_pageWidgets[5]), &PageBills::compareRequested,
             this, [this]() { m_navButtons[7]->click(); });
+    connect(qobject_cast<PageMembers *>(m_pageWidgets[2]), &PageMembers::jumpToPresence,
+            this, [this](const QString &id) {
+                m_navButtons[4]->click();
+                qobject_cast<PagePresence *>(m_pageWidgets[3])->selectStudent(id);
+            });
 
     m_lastActiveRoom = c6ui::activeRoom();
     connect(m_navGroup, &QButtonGroup::idClicked, this, &MainWindow::onNavClicked);
+    QShortcut *esc = new QShortcut(QKeySequence(Qt::Key_Escape), this);
+    connect(esc, &QShortcut::activated, this, [this]() { m_navButtons[0]->click(); });
     m_navButtons[0]->setChecked(true);
     onNavClicked(0);
 }

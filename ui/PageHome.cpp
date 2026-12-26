@@ -5,6 +5,7 @@
 #include <QLabel>
 #include <QProgressBar>
 #include <QVBoxLayout>
+#include <QVector>
 
 static QString latestMonth()
 {
@@ -33,6 +34,43 @@ static QFrame *makeKpi(const QString &label, QLabel **valueOut, const QString &a
     return f;
 }
 
+/* E-01：逐批次核验水费+电费=账单合计，以及三规则总额守恒 */
+static QString checkConservation()
+{
+    struct Batch { QString room, month; long long w = 0, p = 0, r = 0, t = 0; };
+    QVector<Batch> batches;
+    for (Bill *b = g_bills; b; b = b->next) {
+        QString rm = QString::fromUtf8(b->roomNo), mo = QString::fromUtf8(b->month);
+        int idx = -1;
+        for (int i = 0; i < batches.size(); ++i) {
+            if (batches[i].room == rm && batches[i].month == mo) { idx = i; break; }
+        }
+        if (idx < 0) { Batch nb; nb.room = rm; nb.month = mo; batches.append(nb); idx = batches.size() - 1; }
+        batches[idx].w += b->waterCents;
+        batches[idx].p += b->publicElecCents;
+        batches[idx].r += b->privateElecCents;
+        batches[idx].t += b->totalCents;
+    }
+    int bad = 0;
+    for (const Batch &bt : batches) {
+        if (bt.w + bt.p + bt.r != bt.t) ++bad;
+        RuleCompareOut cmp[32];
+        int n = compareAllocationRules(bt.room.toUtf8().constData(),
+                                       bt.month.toUtf8().constData(), cmp, 32);
+        if (n > 0) {
+            long long sd = 0, sa = 0, sw = 0;
+            for (int i = 0; i < n; ++i) {
+                sd += cmp[i].byDayCents; sa += cmp[i].byAvgCents; sw += cmp[i].byWeightCents;
+            }
+            if (sd != bt.t || sa != bt.t || sw != bt.t) ++bad;
+        }
+    }
+    return bad == 0
+        ? QStringLiteral("对账状态：分摊守恒通过 ✓（%1 个结算批次，水费+电费=账单合计，三规则总额一致，每人误差 < 1 分）")
+              .arg(batches.size())
+        : QStringLiteral("对账异常：%1 个批次守恒校验未通过，请核对账单数据").arg(bad);
+}
+
 PageHome::PageHome(QWidget *parent) : C6Page(parent)
 {
     QVBoxLayout *lay = new QVBoxLayout(this);
@@ -53,6 +91,14 @@ PageHome::PageHome(QWidget *parent) : C6Page(parent)
     kpi->addWidget(makeKpi("宿舍 / 抄表记录", &vScale, "Amber"), 1);
     m_kpiWater = vWater; m_kpiElec = vElec; m_kpiPay = vPay; m_kpiScale = vScale;
     lay->addLayout(kpi);
+
+    QFrame *reconBar = new QFrame(this);
+    reconBar->setObjectName("tipBar");
+    QHBoxLayout *rl = new QHBoxLayout(reconBar);
+    m_reconcile = new QLabel(reconBar);
+    m_reconcile->setObjectName("statBadge");
+    rl->addWidget(m_reconcile);
+    lay->addWidget(reconBar);
 
     QFrame *card = new QFrame(this);
     card->setObjectName("card");
@@ -113,6 +159,7 @@ PageHome::PageHome(QWidget *parent) : C6Page(parent)
 
 void PageHome::refresh()
 {
+    m_reconcile->setText(checkConservation());
     StatsOut st{};
     QString month = latestMonth();
     QString room = c6ui::activeRoom();

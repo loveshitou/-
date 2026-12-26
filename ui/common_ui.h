@@ -108,7 +108,7 @@ inline QString currentRoom(QComboBox *cb)
 
 inline bool isAdminSide()
 {
-    return g_currentUser && g_currentUser->role != ROLE_MEMBER;
+    return hasPermission(g_currentUser, PERM_ROOM_MANAGE) == 1;
 }
 
 inline bool isMember()
@@ -119,6 +119,26 @@ inline bool isMember()
 inline QString activeRoom()
 {
     return QString::fromUtf8(g_activeRoomNo);
+}
+
+/* 统一月份格式校验（复用业务层 isValidMonth） */
+inline bool validMonthInput(QLineEdit *edit, QWidget *parent)
+{
+    QByteArray m = edit->text().trimmed().toUtf8();
+    if (isValidMonth(m.data())) return true;
+    warn(parent, QStringLiteral("月份格式非法：应为 YYYY-MM 且月份在 01~12 之间（如 2026-12）。"));
+    edit->setFocus();
+    return false;
+}
+
+inline QString latestMonth()
+{
+    QString m;
+    for (Reading *r = g_readings; r; r = r->next) {
+        QString cur = QString::fromUtf8(r->month);
+        if (cur > m) m = cur;
+    }
+    return m.isEmpty() ? QStringLiteral("2026-12") : m;
 }
 
 } // namespace c6ui

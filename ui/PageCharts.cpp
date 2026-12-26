@@ -97,6 +97,7 @@ void PageCharts::refresh()
 
 void PageCharts::onRefresh()
 {
+    if (!c6ui::validMonthInput(m_month, this)) return;
     QByteArray room = c6ui::currentRoom(m_roomSel).toUtf8();
     QByteArray month = m_month->text().trimmed().toUtf8();
     BillOut out[64];

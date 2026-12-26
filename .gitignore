@@ -17,3 +17,16 @@ build/bin/platforms/
 # 大体积演示录像与分发压缩包（单独交付）
 *.mkv
 *.zip
+
+# Word 文档与课程作业报告（不上传）
+*.docx
+*.doc
+答辩准备_*.md
+
+# 文档用代码截图（不上传）
+tests/screenshots/
+
+# 运行时生成的临时导出与体检报告
+bills_export_*.csv
+data_check_report.txt
+report_*.txt

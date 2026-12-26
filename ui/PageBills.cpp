@@ -1,13 +1,18 @@
 #include "pages.h"
 #include <QComboBox>
+#include <QDateTime>
+#include <QFile>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPrintPreviewDialog>
 #include <QProgressBar>
+#include <QPrinter>
 #include <QPushButton>
 #include <QTableWidget>
+#include <QTextDocument>
 #include <QVBoxLayout>
 
 static QFrame *billKpi(const QString &label, QLabel **valueOut, const QString &accent = QString())
@@ -25,6 +30,44 @@ static QFrame *billKpi(const QString &label, QLabel **valueOut, const QString &a
     l->addWidget(cap);
     *valueOut = v;
     return f;
+}
+
+/* 统一收集账单：all=false 按宿舍+月份；all=true 跨宿舍全部；status 0全部/1已缴/2未缴 */
+static int collectBills(const QString &room, const QString &month, bool all,
+                        int status, BillOut *out, int maxCount)
+{
+    if (!all) {
+        int n = queryBillsByMonth(room.toUtf8().constData(), month.toUtf8().constData(), out, maxCount);
+        if (n < 0) return n;
+        int cnt = 0;
+        for (int i = 0; i < n; ++i) {
+            if (status == 1 && !out[i].paid) continue;
+            if (status == 2 && out[i].paid) continue;
+            out[cnt++] = out[i];
+        }
+        return cnt;
+    }
+    int cnt = 0;
+    for (Bill *b = g_bills; b; b = b->next) {
+        if (c6ui::isMember() && QString::fromUtf8(b->roomNo) !=
+            QString::fromUtf8(g_currentUser->roomNo)) continue;
+        if (status == 1 && !b->paid) continue;
+        if (status == 2 && b->paid) continue;
+        if (cnt >= maxCount) break;
+        BillOut &o = out[cnt++];
+        snprintf(o.roomNo, sizeof(o.roomNo), "%s", b->roomNo);
+        snprintf(o.month, sizeof(o.month), "%s", b->month);
+        snprintf(o.id, sizeof(o.id), "%s", b->id);
+        snprintf(o.name, sizeof(o.name), "%s", b->name);
+        o.daysPresent = b->daysPresent;
+        o.waterCents = b->waterCents;
+        o.publicElecCents = b->publicElecCents;
+        o.privateElecCents = b->privateElecCents;
+        o.totalCents = b->totalCents;
+        o.paid = b->paid;
+        snprintf(o.paidTime, sizeof(o.paidTime), "%s", b->paidTime);
+    }
+    return cnt;
 }
 
 PageBills::PageBills(QWidget *parent) : C6Page(parent)
@@ -47,15 +90,26 @@ PageBills::PageBills(QWidget *parent) : C6Page(parent)
     m_month = new QLineEdit(this);
     m_month->setPlaceholderText("YYYY-MM");
     m_month->setText("2026-12");
+    m_viewMode = new QComboBox(this);
+    m_viewMode->addItem(QStringLiteral("本宿舍账单"), 0);
+    m_viewMode->addItem(QStringLiteral("全部账单"), 1);
+    m_statusFilter = new QComboBox(this);
+    m_statusFilter->addItem(QStringLiteral("全部状态"), 0);
+    m_statusFilter->addItem(QStringLiteral("仅看已缴"), 1);
+    m_statusFilter->addItem(QStringLiteral("仅看未缴"), 2);
     QPushButton *gen = new QPushButton(QStringLiteral("生成账单"), this);
     gen->setObjectName("primaryBtn");
     QPushButton *query = new QPushButton(QStringLiteral("查询账单"), this);
     QPushButton *exp = new QPushButton(QStringLiteral("导出报表"), this);
+    QPushButton *csv = new QPushButton(QStringLiteral("导出CSV"), this);
+    QPushButton *prn = new QPushButton(QStringLiteral("打印通知单"), this);
     QPushButton *cmp = new QPushButton(QStringLiteral("算法对比"), this);
     connect(cmp, &QPushButton::clicked, this, &PageBills::compareRequested);
     top->addWidget(new QLabel("宿舍")); top->addWidget(m_roomSel);
     top->addWidget(new QLabel("月份")); top->addWidget(m_month);
-    top->addWidget(gen); top->addWidget(query); top->addWidget(exp); top->addWidget(cmp);
+    top->addWidget(m_viewMode); top->addWidget(m_statusFilter);
+    top->addWidget(gen); top->addWidget(query); top->addWidget(exp);
+    top->addWidget(csv); top->addWidget(prn); top->addWidget(cmp);
     top->addStretch();
     lay->addLayout(top);
 
@@ -76,6 +130,10 @@ PageBills::PageBills(QWidget *parent) : C6Page(parent)
     connect(gen, &QPushButton::clicked, this, &PageBills::onGenerate);
     connect(query, &QPushButton::clicked, this, &PageBills::onQuery);
     connect(exp, &QPushButton::clicked, this, &PageBills::onExport);
+    connect(csv, &QPushButton::clicked, this, &PageBills::onExportCsv);
+    connect(prn, &QPushButton::clicked, this, &PageBills::onPrintNotice);
+    connect(m_viewMode, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &PageBills::onQuery);
+    connect(m_statusFilter, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &PageBills::onQuery);
 }
 
 void PageBills::refresh()
@@ -86,6 +144,7 @@ void PageBills::refresh()
 
 void PageBills::onGenerate()
 {
+    if (!c6ui::validMonthInput(m_month, this)) return;
     int rc = generateBills(c6ui::currentRoom(m_roomSel).toUtf8().constData(),
                            m_month->text().trimmed().toUtf8().constData());
     if (rc != 0) { c6ui::warnErr(this, rc); return; }
@@ -95,14 +154,17 @@ void PageBills::onGenerate()
 
 void PageBills::onQuery()
 {
-    BillOut out[64];
-    int n = queryBillsByMonth(c6ui::currentRoom(m_roomSel).toUtf8().constData(),
-                              m_month->text().trimmed().toUtf8().constData(), out, 64);
+    if (!c6ui::validMonthInput(m_month, this)) return;
+    BillOut out[256];
+    int n = collectBills(c6ui::currentRoom(m_roomSel), m_month->text().trimmed(),
+                         m_viewMode->currentData().toInt() == 1,
+                         m_statusFilter->currentData().toInt(), out, 256);
     if (n < 0) { c6ui::warnErr(this, n); return; }
     m_table->setRowCount(0);
     long long total = 0, paid = 0, water = 0, elec = 0;
     int paidCnt = 0;
-    bool canPay = g_currentUser && g_currentUser->role != ROLE_MAINTAINER;
+    bool canPay = hasPermission(g_currentUser, PERM_BILL_PAY) == 1 ||
+                  hasPermission(g_currentUser, PERM_SELF_PAY) == 1;
     for (int i = 0; i < n; ++i) {
         int r = m_table->rowCount();
         m_table->insertRow(r);
@@ -136,7 +198,7 @@ void PageBills::onQuery()
     m_kpiElec->setText("¥" + c6ui::money(elec));
     m_kpiTotal->setText("¥" + c6ui::money(total));
     m_kpiPaid->setText(QString("%1%  (%2/%3)").arg(pct).arg(paidCnt).arg(n));
-    m_summary->setText(QStringLiteral("%1 人 · 已缴 %2 人 ¥%3 · 未缴 %4 人 ¥%5")
+    m_summary->setText(QStringLiteral("筛选结果 %1 条 · 已缴 %2 条 ¥%3 · 未缴 %4 条 ¥%5")
         .arg(n).arg(paidCnt).arg(c6ui::money(paid))
         .arg(n - paidCnt).arg(c6ui::money(total - paid)));
     m_payBar->setValue(pct);
@@ -157,6 +219,7 @@ void PageBills::onPay()
 
 void PageBills::onExport()
 {
+    if (!c6ui::validMonthInput(m_month, this)) return;
     QString path = QStringLiteral("report_%1_%2.txt")
         .arg(c6ui::currentRoom(m_roomSel), m_month->text().trimmed());
     int rc = exportMonthReport(c6ui::currentRoom(m_roomSel).toUtf8().constData(),
@@ -164,6 +227,72 @@ void PageBills::onExport()
                                path.toUtf8().constData());
     if (rc != 0) { c6ui::warnErr(this, rc); return; }
     c6ui::info(this, QStringLiteral("报表已导出：%1").arg(path));
+}
+
+void PageBills::onExportCsv()
+{
+    if (!c6ui::validMonthInput(m_month, this)) return;
+    BillOut out[256];
+    int n = collectBills(c6ui::currentRoom(m_roomSel), m_month->text().trimmed(),
+                         m_viewMode->currentData().toInt() == 1,
+                         m_statusFilter->currentData().toInt(), out, 256);
+    if (n < 0) { c6ui::warnErr(this, n); return; }
+    QString path = QStringLiteral("bills_export_%1.csv")
+        .arg(QDateTime::currentDateTime().toString("yyyyMMdd_HHmm"));
+    QFile f(path);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        c6ui::warn(this, QStringLiteral("无法写入 %1").arg(path)); return;
+    }
+    QByteArray bom("\xEF\xBB\xBF");
+    f.write(bom);
+    f.write("宿舍号,月份,学号,姓名,在宿天数,水费分,公共电费分,个人电器电费分,合计分,缴费状态,缴费时间\n");
+    for (int i = 0; i < n; ++i) {
+        QString line = QString("%1,%2,%3,%4,%5,%6,%7,%8,%9,%10,%11\n")
+            .arg(QString::fromUtf8(out[i].roomNo), QString::fromUtf8(out[i].month),
+                 QString::fromUtf8(out[i].id), QString::fromUtf8(out[i].name))
+            .arg(out[i].daysPresent).arg(out[i].waterCents).arg(out[i].publicElecCents)
+            .arg(out[i].privateElecCents).arg(out[i].totalCents)
+            .arg(out[i].paid).arg(QString::fromUtf8(out[i].paidTime));
+        f.write(line.toUtf8());
+    }
+    f.close();
+    c6ui::info(this, QStringLiteral("已导出 %1 条账单到 %2（UTF-8 BOM，Excel 可直接打开）。").arg(n).arg(path));
+}
+
+void PageBills::onPrintNotice()
+{
+    if (!c6ui::validMonthInput(m_month, this)) return;
+    BillOut out[256];
+    int n = collectBills(c6ui::currentRoom(m_roomSel), m_month->text().trimmed(),
+                         m_viewMode->currentData().toInt() == 1,
+                         m_statusFilter->currentData().toInt(), out, 256);
+    if (n <= 0) { c6ui::warn(this, QStringLiteral("当前筛选无账单可打印。")); return; }
+    QString html = QStringLiteral(
+        "<h2 style='color:#007A9A'>C6 宿舍水电费缴费通知单</h2>"
+        "<p>筛选范围：%1　月份：%2　共 %3 条</p>"
+        "<table border='1' cellspacing='0' cellpadding='5' style='border-collapse:collapse'>"
+        "<tr style='background:#E0F3F8'><th>宿舍</th><th>学号</th><th>姓名</th><th>水费(元)</th>"
+        "<th>公共电费(元)</th><th>个人电器(元)</th><th>合计(元)</th><th>缴费状态</th></tr>")
+        .arg(m_viewMode->currentText(), m_month->text().trimmed()).arg(n);
+    long long sum = 0;
+    for (int i = 0; i < n; ++i) {
+        html += QStringLiteral("<tr><td>%1</td><td>%2</td><td>%3</td><td>%4</td><td>%5</td>"
+                               "<td>%6</td><td>%7</td><td>%8</td></tr>")
+            .arg(QString::fromUtf8(out[i].roomNo), QString::fromUtf8(out[i].id),
+                 QString::fromUtf8(out[i].name), c6ui::money(out[i].waterCents),
+                 c6ui::money(out[i].publicElecCents), c6ui::money(out[i].privateElecCents),
+                 c6ui::money(out[i].totalCents), out[i].paid ? QStringLiteral("已缴") : QStringLiteral("未缴"));
+        sum += out[i].totalCents;
+    }
+    html += QStringLiteral("</table><p style='margin-top:12px'><b>总账核对：合计 ¥%1（水费+电费，逐池最大余数法守恒，每人误差 &lt; 1 分）</b></p>")
+        .arg(c6ui::money(sum));
+    QTextDocument doc;
+    doc.setHtml(html);
+    QPrinter printer(QPrinter::HighResolution);
+    QPrintPreviewDialog preview(&printer, this);
+    connect(&preview, &QPrintPreviewDialog::paintRequested, this,
+            [&doc](QPrinter *printer) { doc.print(printer); });
+    preview.exec();
 }
 
 void PageBills::resetRoom() { c6ui::fillRooms(m_roomSel, c6ui::activeRoom(), false); }

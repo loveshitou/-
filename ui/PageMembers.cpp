@@ -139,17 +139,26 @@ void PageMembers::onQueryPresence()
         c6ui::warn(this, QStringLiteral("未找到学号 %1 的学生。").arg(QString::fromUtf8(id.data())));
         return;
     }
-    QString month;
-    for (Reading *r = g_readings; r; r = r->next) {
-        QString cur = QString::fromUtf8(r->month);
-        if (cur > month) month = cur;
-    }
-    if (month.isEmpty()) month = QStringLiteral("2026-12");
+    QString month = c6ui::latestMonth();
     expandPresence(s, month.toUtf8().constData());
-    c6ui::info(this, QStringLiteral("学号 %1（%2）· 宿舍 %3 · %4 在宿 %5 / %6 天")
-        .arg(QString::fromUtf8(s->id), QString::fromUtf8(s->name),
-             QString::fromUtf8(s->roomNo), month)
-        .arg(s->daysPresent).arg(daysInMonth(month.toUtf8().constData())));
+    QString spans;
+    int idx = 0;
+    for (LeaveSpan *sp = s->leaves; sp; sp = sp->next) {
+        if (QString::fromUtf8(sp->month) != month) continue;
+        spans += QStringLiteral("  %1. %2-%3 ~ %2-%4\n").arg(++idx)
+            .arg(month.mid(5, 2)).arg(sp->start, 2, 10, QChar('0'))
+            .arg(sp->end, 2, 10, QChar('0'));
+    }
+    if (spans.isEmpty()) spans = QStringLiteral("  无\n");
+    QMessageBox box(QMessageBox::Information, QStringLiteral("在校状态查询"),
+        QStringLiteral("学号：%1    姓名：%2\n宿舍：%3    床位：%4\n月份：%5    在宿：%6 / %7 天\n离宿区间：\n%8")
+            .arg(QString::fromUtf8(s->id), QString::fromUtf8(s->name),
+                 QString::fromUtf8(s->roomNo)).arg(s->bedNo)
+            .arg(month).arg(s->daysPresent).arg(daysInMonth(month.toUtf8().constData()))
+            .arg(spans), QMessageBox::Ok, this);
+    QPushButton *jump = box.addButton(QStringLiteral("跳转到在寝日历"), QMessageBox::ActionRole);
+    box.exec();
+    if (box.clickedButton() == jump) emit jumpToPresence(QString::fromUtf8(s->id));
 }
 
 void PageMembers::resetRoom() { c6ui::fillRooms(m_roomSel, c6ui::activeRoom(), false); }

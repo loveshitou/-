@@ -13,6 +13,8 @@ class QLabel;
 class QProgressBar;
 class QToolButton;
 class QTabWidget;
+class QSpinBox;
+class QListWidget;
 
 class QChartView;
 
@@ -37,6 +39,7 @@ private:
     QLabel *m_summary;
     QLabel *m_info;
     QLabel *m_kpiWater, *m_kpiElec, *m_kpiPay, *m_kpiScale;
+    QLabel *m_reconcile;          /* E-01 分摊守恒对账徽章 */
     QProgressBar *m_payBar;
 };
 
@@ -76,6 +79,8 @@ private slots:
     void onAddAppliance();
     void onDeleteAppliance();
     void onQueryPresence();
+signals:
+    void jumpToPresence(const QString &id);
 private:
     QComboBox *m_roomSel;
     QTableWidget *m_table;
@@ -90,17 +95,22 @@ public:
     explicit PagePresence(QWidget *parent = nullptr);
     void refresh() override;
     void resetRoom() override;
+    void selectStudent(const QString &id);
 private slots:
     void onLoad();
     void onDayToggled();
     void onAllOn();
     void onAllOff();
+    void onAddSpan();
+    void onDeleteSpan();
 private:
     QComboBox *m_roomSel, *m_studentSel;
     QLineEdit *m_month;
     QLabel *m_days;
     QToolButton *m_daysBtn[32];
     QChartView *m_distChart;      /* 在寝天数分布柱状图 */
+    QSpinBox *m_spanStart, *m_spanEnd;
+    QListWidget *m_spanList;      /* 当前学生该月离宿区间列表 */
     QString m_currentId;
 };
 
@@ -136,8 +146,10 @@ private slots:
     void onQuery();
     void onPay();
     void onExport();
+    void onExportCsv();
+    void onPrintNotice();
 private:
-    QComboBox *m_roomSel;
+    QComboBox *m_roomSel, *m_viewMode, *m_statusFilter;
     QLineEdit *m_month;
     QTableWidget *m_table;
     QProgressBar *m_payBar;
@@ -174,7 +186,7 @@ private slots:
 private:
     QComboBox *m_studentSel;
     QComboBox *m_roomSel;
-    QChartView *m_chart;
+    QChartView *m_chart, *m_waterChart, *m_elecChart, *m_roomWaterChart;
     QLabel *m_summary;
 };
 
@@ -210,6 +222,8 @@ private slots:
     void onBackup();
     void onRestore();
     void onSwitchRoom();
+    void onDemo();
+    void onCheckData();
 private:
     QComboBox *m_roomSel;
     QLabel *m_status;

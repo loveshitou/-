@@ -82,6 +82,7 @@ PageReading::PageReading(QWidget *parent) : C6Page(parent)
 
 void PageReading::refresh()
 {
+    if (!c6ui::validMonthInput(m_month, this)) return;
     c6ui::fillRooms(m_roomSel, c6ui::activeRoom());
     Reading *r = findReadingByMonth(c6ui::currentRoom(m_roomSel).toUtf8().constData(),
                                     m_month->text().trimmed().toUtf8().constData());
@@ -99,6 +100,9 @@ void PageReading::refresh()
 
 void PageReading::onPreview()
 {
+    if (!isValidMonth(m_month->text().trimmed().toUtf8().constData())) {
+        m_preview->setText(QStringLiteral("月份格式非法，应为 YYYY-MM。")); return;
+    }
     Room *rm = findRoom(c6ui::currentRoom(m_roomSel).toUtf8().constData());
     if (!rm) { m_preview->setText(QStringLiteral("请选择宿舍以预览用量与费用")); return; }
     double w0 = m_w0->text().trimmed().toDouble();
@@ -121,6 +125,7 @@ void PageReading::onPreview()
 
 void PageReading::onLoadPrev()
 {
+    if (!c6ui::validMonthInput(m_month, this)) return;
     QByteArray room = c6ui::currentRoom(m_roomSel).toUtf8();
     QByteArray pm = prevMonth(m_month->text().trimmed()).toUtf8();
     Reading *r = findReadingByMonth(room.data(), pm.data());
@@ -136,6 +141,7 @@ void PageReading::onLoadPrev()
 
 void PageReading::onSave()
 {
+    if (!c6ui::validMonthInput(m_month, this)) return;
     QByteArray room = c6ui::currentRoom(m_roomSel).toUtf8();
     QByteArray month = m_month->text().trimmed().toUtf8();
     double w0 = m_w0->text().trimmed().toDouble();

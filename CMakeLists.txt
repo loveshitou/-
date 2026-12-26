@@ -12,7 +12,7 @@ if(NOT CMAKE_PREFIX_PATH)
 endif()
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/build/bin")
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets Charts)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Charts PrintSupport)
 
 # 业务核心（C 实现零改动，头文件已加 extern "C" 保护）
 add_library(c6core STATIC
@@ -33,7 +33,7 @@ file(GLOB C6_UI_UIS  ui/*.ui)
 add_executable(C6Billing_GUI WIN32 ${C6_UI_SRCS} ${C6_UI_UIS})
 target_include_directories(C6Billing_GUI PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/ui" "${CMAKE_CURRENT_SOURCE_DIR}/include")
-target_link_libraries(C6Billing_GUI PRIVATE c6core Qt6::Widgets Qt6::Charts)
+target_link_libraries(C6Billing_GUI PRIVATE c6core Qt6::Widgets Qt6::Charts Qt6::PrintSupport)
 
 # 将 Qt 运行库目录写入 VS Code 调试环境
 add_custom_command(TARGET C6Billing_GUI POST_BUILD
