@@ -10,6 +10,7 @@
 #include <QtCharts/QBarSeries>
 #include <QtCharts/QBarSet>
 #include <QtCharts/QCategoryAxis>
+#include <QtCharts/QBarCategoryAxis>
 #include <QtCharts/QChart>
 #include <QtCharts/QChartView>
 #include <QtCharts/QValueAxis>
@@ -113,8 +114,8 @@ void PagePersonal::onRefresh()
     QChart *chart = new QChart();
     c6chart::styleChart(chart, QStringLiteral("学号 %1 各月水电费用构成").arg(id.isEmpty() ? "-" : id));
     chart->addSeries(series);
-    QCategoryAxis *axisX = new QCategoryAxis();
-    for (int i = 0; i < months.size(); ++i) axisX->append(months[i], i + 1);
+    QBarCategoryAxis *axisX = new QBarCategoryAxis();
+    axisX->append(months);
     QValueAxis *axisY = new QValueAxis();
     axisY->setMin(0);
     chart->addAxis(axisX, Qt::AlignBottom);
@@ -152,8 +153,8 @@ void PagePersonal::onRefresh()
     QChart *wChart = new QChart();
     c6chart::styleChart(wChart, QStringLiteral("%1 累计用水（按月份）").arg(room.isEmpty() ? "-" : room), false);
     wChart->addSeries(wSeries);
-    QCategoryAxis *wx = new QCategoryAxis();
-    for (int i = 0; i < mList.size(); ++i) wx->append(mList[i], i + 1);
+    QBarCategoryAxis *wx = new QBarCategoryAxis();
+    wx->append(mList);
     wSeries->attachAxis(wx);
     QValueAxis *wy = new QValueAxis();
     wy->setTitleText(QStringLiteral("吨")); wy->setMin(0);
@@ -179,8 +180,8 @@ void PagePersonal::onRefresh()
     QChart *eChart = new QChart();
     c6chart::styleChart(eChart, QStringLiteral("%1 累计用电（按月份）").arg(room.isEmpty() ? "-" : room), false);
     eChart->addSeries(eSeries);
-    QCategoryAxis *ex = new QCategoryAxis();
-    for (int i = 0; i < mList.size(); ++i) ex->append(mList[i], i + 1);
+    QBarCategoryAxis *ex = new QBarCategoryAxis();
+    ex->append(mList);
     eSeries->attachAxis(ex);
     QValueAxis *ey = new QValueAxis();
     ey->setTitleText(QStringLiteral("度")); ey->setMin(0);
@@ -219,8 +220,8 @@ void PagePersonal::onRefresh()
     QChart *cmpChart = new QChart();
     c6chart::styleChart(cmpChart, QStringLiteral("各宿舍每月用水对比（吨）"));
     cmpChart->addSeries(cmpSeries);
-    QCategoryAxis *cx = new QCategoryAxis();
-    for (int i = 0; i < allMonths.size(); ++i) cx->append(allMonths[i], i + 1);
+    QBarCategoryAxis *cx = new QBarCategoryAxis();
+    cx->append(allMonths);
     cmpSeries->attachAxis(cx);
     QValueAxis *cy = new QValueAxis();
     cy->setTitleText(QStringLiteral("吨")); cy->setMin(0);

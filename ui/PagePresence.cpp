@@ -14,6 +14,7 @@
 #include <QtCharts/QBarSeries>
 #include <QtCharts/QBarSet>
 #include <QtCharts/QCategoryAxis>
+#include <QtCharts/QBarCategoryAxis>
 #include <QtCharts/QChart>
 #include <QtCharts/QChartView>
 #include <QtCharts/QValueAxis>
@@ -204,8 +205,8 @@ void PagePresence::onLoad()
     QChart *chart = new QChart();
     chart->setTitle(QStringLiteral("%1 · %2 各成员在寝天数").arg(room, QString::fromUtf8(month.data())));
     chart->addSeries(series);
-    QCategoryAxis *ax = new QCategoryAxis();
-    for (int i = 0; i < names.size(); ++i) ax->append(names[i], i + 1);
+    QBarCategoryAxis *ax = new QBarCategoryAxis();
+    ax->append(names);
     series->attachAxis(ax);
     QValueAxis *ay = new QValueAxis();
     ay->setTitleText(QStringLiteral("天数")); ay->setMin(0);

@@ -3,6 +3,7 @@
 #include <QIcon>
 #include <QPen>
 #include <QCategoryAxis>
+#include <QtCharts/QBarCategoryAxis>
 #include <QComboBox>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -237,9 +238,8 @@ void PageCharts::onRefresh()
         QChart *chart = new QChart();
         c6chart::styleChart(chart, QStringLiteral("%1 · %2 成员费用构成").arg(roomStr, monthStr));
         chart->addSeries(series);
-        QCategoryAxis *ax = new QCategoryAxis();
-        for (int i = 0; i < names.size(); ++i) ax->append(names[i], i + 1);
-        ax->setStartValue(0.5);
+        QBarCategoryAxis *ax = new QBarCategoryAxis();
+        ax->append(names);
         chart->addAxis(ax, Qt::AlignBottom);
         QValueAxis *ay = new QValueAxis();
         ay->setMin(0);
@@ -356,9 +356,8 @@ void PageCharts::onRefresh()
         QChart *chart = new QChart();
         c6chart::styleChart(chart, QStringLiteral("%1 各宿舍费用横向对比").arg(monthStr));
         chart->addSeries(series);
-        QCategoryAxis *ay = new QCategoryAxis();
-        for (int i = 0; i < cats.size(); ++i) ay->append(cats[i], i + 1);
-        ay->setStartValue(0.5);
+        QBarCategoryAxis *ay = new QBarCategoryAxis();
+        ay->append(cats);
         chart->addAxis(ay, Qt::AlignLeft);
         QValueAxis *ax = new QValueAxis();
         ax->setMin(0);
@@ -381,7 +380,7 @@ void PageCharts::onRefresh()
         QStringList names;
         for (int i = 0; i < n; ++i) {
             *days << out[i].daysPresent;
-            sumLine->append(i + 1, out[i].totalCents / 100.0);
+            sumLine->append(i, out[i].totalCents / 100.0);
             names << QString::fromUtf8(out[i].name);
         }
         QBarSeries *bar = new QBarSeries();
@@ -394,9 +393,8 @@ void PageCharts::onRefresh()
         c6chart::styleChart(chart, QStringLiteral("%1 · %2 在宿天数与费用对照").arg(roomStr, monthStr));
         chart->addSeries(bar);
         chart->addSeries(sumLine);
-        QCategoryAxis *ax = new QCategoryAxis();
-        for (int i = 0; i < names.size(); ++i) ax->append(names[i], i + 1);
-        ax->setStartValue(0.5);
+        QBarCategoryAxis *ax = new QBarCategoryAxis();
+        ax->append(names);
         chart->addAxis(ax, Qt::AlignBottom);
         QValueAxis *ayLeft = new QValueAxis();
         ayLeft->setMin(0); ayLeft->setMax(31); ayLeft->setTickCount(6);
