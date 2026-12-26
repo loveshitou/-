@@ -186,13 +186,13 @@ QToolButton#dayCell {
     font-weight: bold;
 }
 QToolButton#dayCell:hover { border-color: #00E5FF; color: #E6F1FF; }
-QToolButton#dayCell:checked {
+QToolButton#dayCell[weekend="1"] { background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #172B44, stop:1 #101E33); }
+QToolButton#dayCell:checked, QToolButton#dayCell[weekend="1"]:checked {
     background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1,
         stop:0 #14523B, stop:1 #123A2B);
     color: #00E676;
     border: 1px solid #00E676;
 }
-QToolButton#dayCell[weekend="1"] { background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #172B44, stop:1 #101E33); }
 QToolButton#dayCell[today="1"] { border: 2px solid #00E5FF; }
 QToolButton#dayCell[interval="1"] { border-bottom: 3px dotted #FFB300; }
 QLabel#weekHead { color: #8FA8C8; font-size: 11px; font-weight: bold; padding: 2px; }
@@ -207,8 +207,8 @@ QToolButton#miniCell {
     font-size: 11px;
     font-weight: bold;
 }
-QToolButton#miniCell:checked { background-color: #14523B; color: #00E676; border: 1px solid #00E676; }
 QToolButton#miniCell[weekend="1"] { background-color: #132238; }
+QToolButton#miniCell:checked, QToolButton#miniCell[weekend="1"]:checked { background-color: #14523B; color: #00E676; border: 1px solid #00E676; }
 QToolButton#miniCell[today="1"] { border: 2px solid #00E5FF; }
 QToolButton#miniCell[interval="1"] { border-bottom: 2px dotted #FFB300; }
 QProgressBar {

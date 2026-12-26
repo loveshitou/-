@@ -81,6 +81,8 @@ static void applyCellStyle(QToolButton *b, Student *s, const QString &month, int
         .arg(month.mid(5, 2)).arg(day)
         .arg(present ? QStringLiteral("在寝") : QStringLiteral("离宿"))
         .arg(desc.isEmpty() ? QString() : (QStringLiteral(" · 来源：") + desc)));
+    b->style()->unpolish(b);
+    b->style()->polish(b);
 }
 
 static QFrame *makePresenceKpi(const QString &label, const QString &objName, QLabel **out)
@@ -157,8 +159,12 @@ PagePresence::PagePresence(QWidget *parent) : C6Page(parent)
     m_overviewArea->setWidget(overviewContent);
     m_views->addWidget(m_overviewArea);
 
-    m_editArea = new QFrame(m_views);
+    QScrollArea *editScroll = new QScrollArea(m_views);
+    editScroll->setWidgetResizable(true);
+    editScroll->setFrameShape(QFrame::NoFrame);
+    m_editArea = new QFrame(editScroll);
     m_editArea->setObjectName("card");
+    editScroll->setWidget(m_editArea);
     QVBoxLayout *editLay = new QVBoxLayout(m_editArea);
     QLabel *calTitle = new QLabel(QStringLiteral("单人精细编辑 · 点击日期切换在寝标记"), m_editArea);
     calTitle->setObjectName("cardTitle");
@@ -351,7 +357,8 @@ void PagePresence::onLoad()
     if (!cur) { m_days->setText(QStringLiteral("请选择学生")); return; }
     expandPresence(cur, mt.data());
 
-    /* 单人编辑日历：7 列真实星期对齐 */
+    /* 单人编辑日历：7 列真实星期对齐；先移除旧布局项，避免重复 addWidget 造成格子重叠 */
+    for (int d = 1; d <= 31; ++d) m_calGrid->removeWidget(m_daysBtn[d]);
     int off = weekOffset(month);
     for (int d = 1; d <= 31; ++d) {
         QToolButton *b = m_daysBtn[d];
