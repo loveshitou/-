@@ -155,9 +155,11 @@ void PagePersonal::onRefresh()
     wChart->addSeries(wSeries);
     QBarCategoryAxis *wx = new QBarCategoryAxis();
     wx->append(mList);
-    wSeries->attachAxis(wx);
     QValueAxis *wy = new QValueAxis();
     wy->setTitleText(QStringLiteral("吨")); wy->setMin(0);
+    wChart->addAxis(wx, Qt::AlignBottom);
+    wChart->addAxis(wy, Qt::AlignLeft);
+    wSeries->attachAxis(wx);
     wSeries->attachAxis(wy);
     wChart->legend()->setVisible(false);
     c6chart::styleAxes(wx, wy, QStringLiteral("吨"));
@@ -182,9 +184,11 @@ void PagePersonal::onRefresh()
     eChart->addSeries(eSeries);
     QBarCategoryAxis *ex = new QBarCategoryAxis();
     ex->append(mList);
-    eSeries->attachAxis(ex);
     QValueAxis *ey = new QValueAxis();
     ey->setTitleText(QStringLiteral("度")); ey->setMin(0);
+    eChart->addAxis(ex, Qt::AlignBottom);
+    eChart->addAxis(ey, Qt::AlignLeft);
+    eSeries->attachAxis(ex);
     eSeries->attachAxis(ey);
     eChart->legend()->setVisible(false);
     c6chart::styleAxes(ex, ey, QStringLiteral("度"));
@@ -222,9 +226,11 @@ void PagePersonal::onRefresh()
     cmpChart->addSeries(cmpSeries);
     QBarCategoryAxis *cx = new QBarCategoryAxis();
     cx->append(allMonths);
-    cmpSeries->attachAxis(cx);
     QValueAxis *cy = new QValueAxis();
     cy->setTitleText(QStringLiteral("吨")); cy->setMin(0);
+    cmpChart->addAxis(cx, Qt::AlignBottom);
+    cmpChart->addAxis(cy, Qt::AlignLeft);
+    cmpSeries->attachAxis(cx);
     cmpSeries->attachAxis(cy);
     c6chart::styleAxes(cx, cy, QStringLiteral("吨"));
     c6chart::styleView(m_roomWaterChart);
