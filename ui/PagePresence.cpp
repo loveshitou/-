@@ -1,5 +1,10 @@
 #include "pages.h"
+#include "checkin_token.h"
+#include <QApplication>
+#include <QClipboard>
+#include <QDateTime>
 #include <QDate>
+#include <QMessageBox>
 #include <algorithm>
 #include <QFrame>
 #include <QGridLayout>
@@ -227,6 +232,42 @@ PagePresence::PagePresence(QWidget *parent) : C6Page(parent)
     spanLay->addLayout(spanRow);
     spanLay->addWidget(m_spanList);
     editLay->addWidget(spanCard);
+
+    /* 手机扫码签到卡（P0 令牌闭环；无摄像头/解码库时自动降级） */
+    QFrame *scanCard = new QFrame(m_editArea);
+    scanCard->setObjectName("card");
+    QVBoxLayout *scanLay = new QVBoxLayout(scanCard);
+    QLabel *scanTitle = new QLabel(QStringLiteral("手机扫码签到（二维码令牌 · ±5 分钟有效）"), scanCard);
+    scanTitle->setObjectName("cardTitle");
+    QHBoxLayout *scanRow = new QHBoxLayout;
+    QPushButton *camBtn = new QPushButton(QStringLiteral("开启摄像头"), scanCard);
+    camBtn->setEnabled(false);
+    camBtn->setToolTip(QStringLiteral("未检测到 Qt6 Multimedia / ZXing-C++ 解码库，已自动降级到模拟扫码与手动签到"));
+    camBtn->setIcon(QIcon(":/icons/act_camera_cyan.svg"));
+    camBtn->setIconSize(QSize(16, 16));
+    QPushButton *mockBtn = new QPushButton(QStringLiteral("模拟扫码"), scanCard);
+    mockBtn->setObjectName("primaryBtn");
+    mockBtn->setIcon(QIcon(":/icons/act_qr_cyan.svg"));
+    mockBtn->setIconSize(QSize(16, 16));
+    m_scanInput = new QLineEdit(scanCard);
+    m_scanInput->setPlaceholderText(QStringLiteral("输入学号，或粘贴 C6CHECKIN|... 二维码令牌"));
+    QPushButton *manualBtn = new QPushButton(QStringLiteral("手动签到"), scanCard);
+    QPushButton *genBtn = new QPushButton(QStringLiteral("生成今日令牌"), scanCard);
+    scanRow->addWidget(camBtn); scanRow->addWidget(mockBtn);
+    scanRow->addWidget(m_scanInput, 1); scanRow->addWidget(manualBtn); scanRow->addWidget(genBtn);
+    m_scanStatus = new QLabel(QStringLiteral("状态：等待扫码（教学级令牌校验，非密码学签名）"), scanCard);
+    m_scanStatus->setObjectName("statBadge");
+    m_scanDetail = new QLabel(QStringLiteral("手机出示二维码 → PC 端校验令牌并调用 setDailyPresence；无硬件对接"), scanCard);
+    m_scanDetail->setObjectName("hint");
+    m_scanLog = new QListWidget(scanCard);
+    m_scanLog->setMaximumHeight(84);
+    scanLay->addWidget(scanTitle);
+    scanLay->addLayout(scanRow);
+    scanLay->addWidget(m_scanStatus);
+    scanLay->addWidget(m_scanDetail);
+    scanLay->addWidget(m_scanLog);
+    editLay->addWidget(scanCard);
+
     m_views->addWidget(m_editArea);
     lay->addWidget(m_views, 1);
 
@@ -253,6 +294,28 @@ PagePresence::PagePresence(QWidget *parent) : C6Page(parent)
     connect(allOff, &QPushButton::clicked, this, &PagePresence::onAllOff);
     connect(addSpan, &QPushButton::clicked, this, &PagePresence::onAddSpan);
     connect(delSpan, &QPushButton::clicked, this, &PagePresence::onDeleteSpan);
+    connect(camBtn, &QPushButton::clicked, this, [this]() {
+        c6ui::info(this, QStringLiteral("当前环境未安装 Qt6 Multimedia 与 ZXing-C++ 解码库，已自动降级到模拟扫码与手动签到（无硬件对接，答辩如实说明）。"));
+    });
+    connect(mockBtn, &QPushButton::clicked, this, [this]() {
+        QString month = monthText(m_monthCombo);
+        QDate today = QDate::currentDate();
+        int day = (today.toString("yyyy-MM") == month) ? today.day() : 15;
+        QString token = buildCheckInToken(m_currentId, month, day, QDateTime::currentSecsSinceEpoch());
+        onScanCheckIn(token, QStringLiteral("模拟扫码"));
+    });
+    connect(manualBtn, &QPushButton::clicked, this, [this]() {
+        onScanCheckIn(m_scanInput->text(), QStringLiteral("手动输入"));
+    });
+    connect(genBtn, &QPushButton::clicked, this, [this]() {
+        QString month = monthText(m_monthCombo);
+        QDate today = QDate::currentDate();
+        int day = (today.toString("yyyy-MM") == month) ? today.day() : 15;
+        QString token = buildCheckInToken(m_currentId, month, day, QDateTime::currentSecsSinceEpoch());
+        m_scanInput->setText(token);
+        QApplication::clipboard()->setText(token);
+        m_scanStatus->setText(QStringLiteral("已生成当前成员今日令牌并复制到剪贴板（±5 分钟内有效）"));
+    });
     connect(scan, &QPushButton::clicked, this, [this]() {
         QString month = monthText(m_monthCombo);
         if (!validMonthStr(month)) return;
@@ -501,6 +564,87 @@ void PagePresence::selectStudent(const QString &id)
         m_studentSel->setCurrentIndex(idx);
         onLoad();
     }
+}
+
+void PagePresence::onScanCheckIn(const QString &input, const QString &mode)
+{
+    QString month = monthText(m_monthCombo);
+    if (!validMonthStr(month)) return;
+    QString text = input.trimmed();
+    if (text.isEmpty()) {
+        m_scanStatus->setText(QStringLiteral("状态：请输入学号或二维码令牌"));
+        return;
+    }
+    CheckInToken tk;
+    QString id;
+    if (text.startsWith(QStringLiteral("C6CHECKIN|"))) {
+        if (parseCheckInToken(text, &tk) != 0) {
+            m_scanStatus->setText(QStringLiteral("状态：令牌格式非法"));
+            return;
+        }
+        int v = verifyCheckInToken(&tk, QDateTime::currentSecsSinceEpoch(), 300);
+        if (v == -1) { m_scanStatus->setText(QStringLiteral("状态：令牌校验失败（sig 不匹配）")); return; }
+        if (v == -2) { m_scanStatus->setText(QStringLiteral("状态：令牌已过期（超过 ±5 分钟）")); return; }
+        if (tk.month != month) { m_scanStatus->setText(QStringLiteral("状态：令牌月份与当前月份不符")); return; }
+        id = tk.id;
+    } else {
+        QDate today = QDate::currentDate();
+        int day = (today.toString("yyyy-MM") == month) ? today.day() : 15;
+        QString token = buildCheckInToken(text, month, day, QDateTime::currentSecsSinceEpoch());
+        if (parseCheckInToken(token, &tk) != 0) {
+            m_scanStatus->setText(QStringLiteral("状态：学号格式非法"));
+            return;
+        }
+        id = tk.id;
+    }
+    if (hasPermission(g_currentUser, PERM_RECORD_INPUT) != 1 &&
+        hasPermission(g_currentUser, PERM_SELF_PRESENCE) != 1) {
+        c6ui::warnErr(this, ERR_PERM_DENIED); return;
+    }
+    QByteArray room = c6ui::currentRoom(m_roomSel).toUtf8();
+    if (!checkMemberScope(room.data(), id.toUtf8().constData())) {
+        c6ui::warnErr(this, ERR_PERM_DENIED); return;
+    }
+    Student *s = findStudent(id.toUtf8().constData());
+    if (!s) { m_scanStatus->setText(QStringLiteral("状态：学号未在宿舍档案中登记")); return; }
+    if (QString::fromUtf8(s->roomNo) != QString::fromUtf8(room.data())) {
+        m_scanStatus->setText(QStringLiteral("状态：该学号不属于当前宿舍")); return;
+    }
+    QByteArray mt = month.toUtf8();
+    expandPresence(s, mt.data());
+    if (s->present[tk.day] == 1) {
+        m_scanStatus->setText(QStringLiteral("状态：%1 日已签到（幂等，不重复写盘）").arg(tk.day));
+        m_scanDetail->setText(QStringLiteral("%1 %2 · 方式：%3").arg(id, QString::fromUtf8(s->name), mode));
+        m_scanLog->insertItem(0, QStringLiteral("%1 | %2 %3 | %4-%5 | %6（已签到）")
+            .arg(QDateTime::currentDateTime().toString("HH:mm:ss"), id,
+                 QString::fromUtf8(s->name), month.mid(5, 2))
+            .arg(tk.day, 2, 10, QChar('0')).arg(mode));
+        return;
+    }
+    QString conflict = spanDesc(s, month, tk.day);
+    if (!conflict.isEmpty()) {
+        auto ret = QMessageBox::question(this, QStringLiteral("离宿区间冲突"),
+            QStringLiteral("%1 日位于已录入的%2内，是否用扫码签到覆盖为在寝？")
+                .arg(tk.day).arg(conflict));
+        if (ret != QMessageBox::Yes) {
+            m_scanStatus->setText(QStringLiteral("状态：已取消覆盖，离宿区间保持不变"));
+            return;
+        }
+    }
+    int rc = setDailyPresence(room.data(), id.toUtf8().constData(), mt.data(), tk.day, 1);
+    if (rc != 0) {
+        c6ui::warnErr(this, rc);
+        m_scanStatus->setText(QStringLiteral("状态：签到写盘失败"));
+        return;
+    }
+    m_scanStatus->setText(QStringLiteral("识别成功 · %1 日已设为在寝 ✓").arg(tk.day));
+    m_scanDetail->setText(QStringLiteral("%1 %2 · 方式：%3 · 本月账单需重新生成才反映本次签到")
+        .arg(id, QString::fromUtf8(s->name), mode));
+    m_scanLog->insertItem(0, QStringLiteral("%1 | %2 %3 | %4-%5 | %6")
+        .arg(QDateTime::currentDateTime().toString("HH:mm:ss"), id,
+             QString::fromUtf8(s->name), month.mid(5, 2))
+        .arg(tk.day, 2, 10, QChar('0')).arg(mode));
+    onLoad();
 }
 
 void PagePresence::resetRoom() { c6ui::fillRooms(m_roomSel, c6ui::activeRoom(), false); }

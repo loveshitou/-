@@ -110,6 +110,7 @@ private slots:
     void onDeleteSpan();
     void onViewChanged();
     void onMonthChanged();
+    void onScanCheckIn(const QString &input, const QString &mode);
 private:
     QComboBox *m_roomSel, *m_studentSel, *m_monthCombo, *m_viewToggle;
     QLabel *m_days;
@@ -117,6 +118,9 @@ private:
     QToolButton *m_daysBtn[32];
     QSpinBox *m_spanStart, *m_spanEnd;
     QListWidget *m_spanList;      /* 当前学生该月离宿区间列表 */
+    QLineEdit *m_scanInput;       /* 扫码签到：学号或二维码令牌 */
+    QLabel *m_scanStatus, *m_scanDetail;
+    QListWidget *m_scanLog;       /* 最近签到记录（内存，不新增CSV） */
     QStackedWidget *m_views;      /* 成员总览 / 单人编辑 */
     QScrollArea *m_overviewArea;
     QFrame *m_editArea;

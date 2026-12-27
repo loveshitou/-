@@ -58,5 +58,7 @@
     <file alias="role_maintainer_purple.svg">icons/role_maintainer_purple.svg</file>
     <file alias="role_member_cyan.svg">icons/role_member_cyan.svg</file>
     <file alias="role_member_gray.svg">icons/role_member_gray.svg</file>
+    <file alias="act_camera_cyan.svg">icons/act_camera_cyan.svg</file>
+    <file alias="act_qr_cyan.svg">icons/act_qr_cyan.svg</file>
   </qresource>
 </RCC>
