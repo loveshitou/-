@@ -1,5 +1,6 @@
 #include "pages.h"
 #include <QIcon>
+#include <QButtonGroup>
 #include <QComboBox>
 #include <QGridLayout>
 #include <QGroupBox>
@@ -7,6 +8,8 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QScrollArea>
+#include <QStackedWidget>
 #include <QTableWidget>
 #include <QHeaderView>
 
@@ -30,6 +33,8 @@ static QFrame *memberKpi(const QString &label, QLabel **valueOut, const QString 
 PageMembers::PageMembers(QWidget *parent) : C6Page(parent)
 {
     QVBoxLayout *lay = new QVBoxLayout(this);
+    lay->setContentsMargins(14, 10, 14, 10);
+    lay->setSpacing(8);
     QLabel *title = new QLabel(QStringLiteral("宿舍成员与个人电器管理"), this);
     title->setObjectName("pageTitle");
     lay->addWidget(title);
@@ -38,7 +43,26 @@ PageMembers::PageMembers(QWidget *parent) : C6Page(parent)
     top->addWidget(new QLabel("当前宿舍"));
     m_roomSel = new QComboBox(this);
     top->addWidget(m_roomSel);
-    top->addSpacing(16);
+    top->addSpacing(14);
+    m_viewMembers = new QPushButton(QStringLiteral("成员总览"), this);
+    m_viewApps = new QPushButton(QStringLiteral("电器与登记"), this);
+    m_viewMembers->setObjectName("viewBtn");
+    m_viewApps->setObjectName("viewBtn");
+    m_viewMembers->setIcon(QIcon(":/icons/nav_users_cyan.svg"));
+    m_viewApps->setIcon(QIcon(":/icons/act_add_cyan.svg"));
+    m_viewMembers->setIconSize(QSize(15, 15));
+    m_viewApps->setIconSize(QSize(15, 15));
+    m_viewMembers->setCheckable(true);
+    m_viewApps->setCheckable(true);
+    m_viewMembers->setChecked(true);
+    QButtonGroup *viewGroup = new QButtonGroup(this);
+    viewGroup->addButton(m_viewMembers, 0);
+    viewGroup->addButton(m_viewApps, 1);
+    connect(viewGroup, QOverload<int>::of(&QButtonGroup::idClicked),
+            this, &PageMembers::onSwitchView);
+    top->addWidget(m_viewMembers);
+    top->addWidget(m_viewApps);
+    top->addSpacing(12);
     QLabel *hint = new QLabel(QStringLiteral("功率 / 耗电 / 预估个人电费按最新抄表月份测算，口径与账单一致"), this);
     hint->setObjectName("hint");
     top->addWidget(hint, 1, Qt::AlignRight);
@@ -53,7 +77,28 @@ PageMembers::PageMembers(QWidget *parent) : C6Page(parent)
     kpi->addWidget(memberKpi("预估个人电费 ¥", &m_kpiFee, "Green"), 1);
     lay->addLayout(kpi);
 
-    m_table = new QTableWidget(0, 10, this);
+    /* 统一垂直滚动区域：窗口再小也不会挤压或裁切表单与表格 */
+    QScrollArea *scroll = new QScrollArea(this);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    QWidget *content = new QWidget(scroll);
+    scroll->setWidget(content);
+    QVBoxLayout *contentLay = new QVBoxLayout(content);
+    contentLay->setContentsMargins(0, 0, 6, 0);
+    contentLay->setSpacing(10);
+    lay->addWidget(scroll, 1);
+
+    m_views = new QStackedWidget(content);
+    contentLay->addWidget(m_views, 1);
+
+    /* 视图 0：成员总览（总功率统计 + 成员表 + 选中成员电器明细） */
+    QWidget *ov = new QWidget(m_views);
+    QVBoxLayout *ovLay = new QVBoxLayout(ov);
+    ovLay->setContentsMargins(0, 0, 0, 0);
+    ovLay->setSpacing(10);
+    m_table = new QTableWidget(0, 10, ov);
     m_table->setHorizontalHeaderLabels({"学号", "姓名", "床位", "宿舍", "电器数",
                                         "总功率(W)", "日均耗电(kWh)", "在宿天数",
                                         "月预估用电(kWh)", "预估个人电费(¥)"});
@@ -64,9 +109,10 @@ PageMembers::PageMembers(QWidget *parent) : C6Page(parent)
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    lay->addWidget(m_table, 3);
+    m_table->setFixedHeight(270);
+    ovLay->addWidget(m_table);
 
-    QFrame *detailCard = new QFrame(this);
+    QFrame *detailCard = new QFrame(ov);
     detailCard->setObjectName("card");
     QVBoxLayout *dl = new QVBoxLayout(detailCard);
     dl->setContentsMargins(12, 8, 12, 8);
@@ -83,11 +129,39 @@ PageMembers::PageMembers(QWidget *parent) : C6Page(parent)
     m_appTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_appTable->setShowGrid(false);
     m_appTable->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_appTable->setFixedHeight(180);
     dl->addWidget(m_detailTitle);
-    dl->addWidget(m_appTable, 1);
-    lay->addWidget(detailCard, 1);
+    dl->addWidget(m_appTable);
+    ovLay->addWidget(detailCard);
+    m_views->addWidget(ov);
 
-    QGroupBox *grpStu = new QGroupBox(QStringLiteral("学生档案"), this);
+    /* 视图 1：全宿舍电器清单 + 学生档案与个人电器登记 */
+    QWidget *edit = new QWidget(m_views);
+    QVBoxLayout *el = new QVBoxLayout(edit);
+    el->setContentsMargins(0, 0, 0, 0);
+    el->setSpacing(10);
+    QFrame *allCard = new QFrame(edit);
+    allCard->setObjectName("card");
+    QVBoxLayout *alCard = new QVBoxLayout(allCard);
+    alCard->setContentsMargins(12, 8, 12, 8);
+    alCard->setSpacing(6);
+    QLabel *allTitle = new QLabel(QStringLiteral("本宿舍个人电器清单（点击一行可回填电器登记表单）"), allCard);
+    allTitle->setObjectName("cardTitle");
+    m_allAppTable = new QTableWidget(0, 7, allCard);
+    m_allAppTable->setHorizontalHeaderLabels({"学号", "姓名", "电器名称", "功率(W)",
+                                              "日均小时", "日耗电(kWh)", "宿舍功率占比"});
+    const int allWidths[7] = {80, 92, 130, 88, 88, 108, 118};
+    for (int c = 0; c < 7; ++c) m_allAppTable->setColumnWidth(c, allWidths[c]);
+    m_allAppTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
+    m_allAppTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_allAppTable->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_allAppTable->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_allAppTable->setFixedHeight(340);
+    alCard->addWidget(allTitle);
+    alCard->addWidget(m_allAppTable);
+    el->addWidget(allCard);
+
+    QGroupBox *grpStu = new QGroupBox(QStringLiteral("学生档案"), edit);
     QHBoxLayout *sl = new QHBoxLayout(grpStu);
     m_id = new QLineEdit(grpStu); m_id->setPlaceholderText("学号");
     m_name = new QLineEdit(grpStu); m_name->setPlaceholderText("姓名");
@@ -105,10 +179,9 @@ PageMembers::PageMembers(QWidget *parent) : C6Page(parent)
         queryS->setIconSize(QSize(16, 16));
     sl->addWidget(m_id); sl->addWidget(m_name); sl->addWidget(m_bed);
     sl->addWidget(addS); sl->addWidget(delS); sl->addWidget(queryS);
-    connect(queryS, &QPushButton::clicked, this, &PageMembers::onQueryPresence);
-    lay->addWidget(grpStu);
+    el->addWidget(grpStu);
 
-    QGroupBox *grpApp = new QGroupBox(QStringLiteral("个人电器登记"), this);
+    QGroupBox *grpApp = new QGroupBox(QStringLiteral("个人电器登记"), edit);
     QHBoxLayout *al = new QHBoxLayout(grpApp);
     m_appId = new QLineEdit(grpApp); m_appId->setPlaceholderText("学号");
     m_appName = new QLineEdit(grpApp); m_appName->setPlaceholderText("电器名称");
@@ -124,11 +197,13 @@ PageMembers::PageMembers(QWidget *parent) : C6Page(parent)
     delA->setObjectName("dangerBtn");
     al->addWidget(m_appId); al->addWidget(m_appName); al->addWidget(m_power);
     al->addWidget(m_hours); al->addWidget(addA); al->addWidget(delA);
-    lay->addWidget(grpApp);
+    el->addWidget(grpApp);
+    m_views->addWidget(edit);
 
     connect(m_roomSel, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &PageMembers::refresh);
     connect(m_table, &QTableWidget::cellClicked, this, &PageMembers::onSelectStudent);
+    connect(m_allAppTable, &QTableWidget::cellClicked, this, &PageMembers::onSelectApplianceRow);
     connect(addS, &QPushButton::clicked, this, &PageMembers::onAddStudent);
     connect(delS, &QPushButton::clicked, this, &PageMembers::onDeleteStudent);
     connect(addA, &QPushButton::clicked, this, &PageMembers::onAddAppliance);
@@ -240,6 +315,28 @@ void PageMembers::refresh()
         m_selectedId.clear();
     }
     refreshApplianceDetail(m_selectedId);
+
+    m_allAppTable->setRowCount(0);
+    for (int i = 0; i < n; ++i) {
+        for (Appliance *a = list[i]->appliances; a; a = a->next) {
+            double wh = a->power * a->hoursPerDay;
+            int r = m_allAppTable->rowCount();
+            m_allAppTable->insertRow(r);
+            m_allAppTable->setItem(r, 0, new QTableWidgetItem(QString::fromUtf8(list[i]->id)));
+            m_allAppTable->setItem(r, 1, new QTableWidgetItem(QString::fromUtf8(list[i]->name)));
+            m_allAppTable->setItem(r, 2, new QTableWidgetItem(QString::fromUtf8(a->name)));
+            m_allAppTable->setItem(r, 3, new QTableWidgetItem(QString::number(a->power, 'f', 0)));
+            m_allAppTable->setItem(r, 4, new QTableWidgetItem(QString::number(a->hoursPerDay, 'f', 1)));
+            m_allAppTable->setItem(r, 5, new QTableWidgetItem(QString::number(wh / 1000.0, 'f', 2)));
+            m_allAppTable->setItem(r, 6, new QTableWidgetItem(
+                totalPower > 0 ? QString::number(a->power * 100.0 / totalPower, 'f', 1) + "%" : "0%"));
+        }
+    }
+}
+
+void PageMembers::onSwitchView(int idx)
+{
+    m_views->setCurrentIndex(idx);
 }
 
 void PageMembers::onSelectStudent(int row, int)
@@ -247,6 +344,15 @@ void PageMembers::onSelectStudent(int row, int)
     if (row < 0 || row >= m_table->rowCount()) return;
     m_selectedId = m_table->item(row, 0)->text();
     refreshApplianceDetail(m_selectedId);
+}
+
+void PageMembers::onSelectApplianceRow(int row, int)
+{
+    if (row < 0 || row >= m_allAppTable->rowCount()) return;
+    m_appId->setText(m_allAppTable->item(row, 0)->text());
+    m_appName->setText(m_allAppTable->item(row, 2)->text());
+    m_power->setText(m_allAppTable->item(row, 3)->text());
+    m_hours->setText(m_allAppTable->item(row, 4)->text());
 }
 
 void PageMembers::refreshApplianceDetail(const QString &id)

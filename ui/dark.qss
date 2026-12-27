@@ -121,6 +121,21 @@ QPushButton#dangerBtn { background-color: #3A1C2E; color: #FF4081; border: 1px s
 QPushButton#dangerBtn:hover { background-color: #FF4081; color: #070E1A; }
 QPushButton#successBtn { background-color: #123A2B; color: #00E676; border: 1px solid #00E676; }
 QPushButton#successBtn:hover { background-color: #00E676; color: #070E1A; }
+QPushButton#viewBtn {
+    background-color: #101E33;
+    color: #8FA8C8;
+    border: 1px solid #1E3A5F;
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-weight: bold;
+}
+QPushButton#viewBtn:hover { border-color: #00E5FF; color: #E6F1FF; }
+QPushButton#viewBtn:checked {
+    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 #0088A8, stop:1 #00C8E0);
+    color: #FFFFFF;
+    border: 1px solid #00E5FF;
+}
 QPushButton#roleCard {
     background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1,
         stop:0 #101E33, stop:1 #0B1424);

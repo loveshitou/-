@@ -85,6 +85,8 @@ private slots:
     void onDeleteAppliance();
     void onQueryPresence();
     void onSelectStudent(int row, int col);
+    void onSelectApplianceRow(int row, int col);
+    void onSwitchView(int idx);
 signals:
     void jumpToPresence(const QString &id);
 private:
@@ -92,6 +94,9 @@ private:
     QComboBox *m_roomSel;
     QTableWidget *m_table;
     QTableWidget *m_appTable;
+    QTableWidget *m_allAppTable;
+    QStackedWidget *m_views;
+    QPushButton *m_viewMembers, *m_viewApps;
     QLineEdit *m_id, *m_name, *m_bed;
     QLineEdit *m_appId, *m_appName, *m_power, *m_hours;
     QLabel *m_kpiStudents, *m_kpiAppliances, *m_kpiPower;
