@@ -12,7 +12,8 @@ QFrame#navPanel, QFrame#topBar, QFrame#card, QFrame#infoCard, QFrame#loginCard {
     border-radius: 10px;
 }
 QFrame#loginCard { border: 1px solid #00A8C6; }
-QFrame#kpiCard {
+QFrame#kpiCard, QFrame#kpiCardCyan, QFrame#kpiCardPurple,
+QFrame#kpiCardGreen, QFrame#kpiCardAmber {
     background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1,
         stop:0 #142745, stop:1 #0D1728);
     border: 1px solid #1E3A5F;

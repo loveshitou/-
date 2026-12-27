@@ -15,6 +15,7 @@
 #include <QTableWidget>
 #include <QTextDocument>
 #include <QVBoxLayout>
+#include <QWidget>
 
 static QFrame *billKpi(const QString &label, QLabel **valueOut, const QString &icon, const QString &accent = QString())
 {
@@ -53,9 +54,11 @@ static int collectBills(const QString &room, const QString &month, bool all,
         return cnt;
     }
     int cnt = 0;
+    QByteArray monthKey = month.toUtf8();
     for (Bill *b = g_bills; b; b = b->next) {
         if (c6ui::isMember() && QString::fromUtf8(b->roomNo) !=
             QString::fromUtf8(g_currentUser->roomNo)) continue;
+        if (strcmp(b->month, monthKey.constData()) != 0) continue;
         if (status == 1 && !b->paid) continue;
         if (status == 2 && b->paid) continue;
         if (cnt >= maxCount) break;
@@ -133,7 +136,10 @@ PageBills::PageBills(QWidget *parent) : C6Page(parent)
     m_table = new QTableWidget(0, 12, this);
     m_table->setHorizontalHeaderLabels({"宿舍", "月份", "学号", "姓名", "在宿",
                                         "水费", "公共电费", "个人电器", "合计", "状态", "缴费时间", "操作"});
-    m_table->horizontalHeader()->setStretchLastSection(true);
+    m_table->horizontalHeader()->setStretchLastSection(false);
+    const int colWidths[12] = {72, 84, 72, 82, 54, 78, 86, 86, 84, 64, 140, 118};
+    for (int c = 0; c < 12; ++c) m_table->setColumnWidth(c, colWidths[c]);
+    m_table->horizontalHeader()->setSectionResizeMode(10, QHeaderView::Stretch);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     lay->addWidget(m_table, 1);
 
@@ -167,21 +173,22 @@ void PageBills::onGenerate()
     if (rc != 0) { c6ui::warnErr(this, rc); return; }
     c6ui::info(this, QStringLiteral("账单已生成并双写落盘。"));
     onQuery();
+    emit globalDataChanged();
 }
 
 void PageBills::onQuery()
 {
     if (!c6ui::validMonthInput(m_month, this)) return;
-    BillOut out[256];
+    BillOut out[512];
     int n = collectBills(c6ui::currentRoom(m_roomSel), m_month->text().trimmed(),
                          m_viewMode->currentData().toInt() == 1,
-                         m_statusFilter->currentData().toInt(), out, 256);
+                         m_statusFilter->currentData().toInt(), out, 512);
     if (n < 0) { c6ui::warnErr(this, n); return; }
     m_table->setRowCount(0);
     long long total = 0, paid = 0, water = 0, elec = 0;
     int paidCnt = 0;
-    bool canPay = hasPermission(g_currentUser, PERM_BILL_PAY) == 1 ||
-                  hasPermission(g_currentUser, PERM_SELF_PAY) == 1;
+    bool canPayAll = hasPermission(g_currentUser, PERM_BILL_PAY) == 1;
+    bool canPaySelf = hasPermission(g_currentUser, PERM_SELF_PAY) == 1;
     for (int i = 0; i < n; ++i) {
         int r = m_table->rowCount();
         m_table->insertRow(r);
@@ -196,16 +203,26 @@ void PageBills::onQuery()
         m_table->setItem(r, 8, new QTableWidgetItem(c6ui::money(out[i].totalCents)));
         m_table->setItem(r, 9, new QTableWidgetItem(out[i].paid ? "已缴" : "未缴"));
         m_table->setItem(r, 10, new QTableWidgetItem(QString::fromUtf8(out[i].paidTime)));
-        if (!out[i].paid && canPay) {
-            QPushButton *btn = new QPushButton(QStringLiteral("确认缴费"), m_table);
-        btn->setIcon(QIcon(":/icons/act_check_green.svg"));
-        btn->setIconSize(QSize(16, 16));
+        bool rowCanPay = !out[i].paid &&
+            (canPayAll || (canPaySelf && checkMemberScope(out[i].roomNo, out[i].id)));
+        if (rowCanPay) {
+            QWidget *cell = new QWidget(m_table);
+            QHBoxLayout *cl = new QHBoxLayout(cell);
+            cl->setContentsMargins(4, 2, 4, 2);
+            QPushButton *btn = new QPushButton(QStringLiteral("确认缴费"), cell);
+            btn->setIcon(QIcon(":/icons/act_check_green.svg"));
+            btn->setIconSize(QSize(15, 15));
             btn->setObjectName("successBtn");
+            btn->setMinimumWidth(96);
+            btn->setCursor(Qt::PointingHandCursor);
+            btn->setToolTip(QStringLiteral("确认 %1 %2 的缴费").arg(
+                QString::fromUtf8(out[i].roomNo), QString::fromUtf8(out[i].id)));
             btn->setProperty("room", QString::fromUtf8(out[i].roomNo));
             btn->setProperty("month", QString::fromUtf8(out[i].month));
             btn->setProperty("id", QString::fromUtf8(out[i].id));
             connect(btn, &QPushButton::clicked, this, &PageBills::onPay);
-            m_table->setCellWidget(r, 11, btn);
+            cl->addWidget(btn, 0, Qt::AlignCenter);
+            m_table->setCellWidget(r, 11, cell);
         }
         water += out[i].waterCents;
         elec += out[i].publicElecCents + out[i].privateElecCents;
@@ -226,14 +243,17 @@ void PageBills::onQuery()
 
 void PageBills::onPay()
 {
-    QByteArray room = sender()->property("room").toString().toUtf8();
-    QByteArray month = sender()->property("month").toString().toUtf8();
-    QByteArray id = sender()->property("id").toString().toUtf8();
+    QObject *btn = sender();
+    if (btn == NULL) return;
+    QByteArray room = btn->property("room").toString().toUtf8();
+    QByteArray month = btn->property("month").toString().toUtf8();
+    QByteArray id = btn->property("id").toString().toUtf8();
     int rc = markBillPaid(room.data(), month.data(), id.data(), g_currentUser);
-    if (rc == -2) { c6ui::info(this, QStringLiteral("该账单已缴费，无需重复确认。")); return; }
-    if (rc != 0) { c6ui::warnErr(this, rc); return; }
-    c6ui::info(this, QStringLiteral("缴费已确认。"));
+    if (rc == -2) { c6ui::info(this, QStringLiteral("该账单已缴费，无需重复确认。")); onQuery(); return; }
+    if (rc != 0) { c6ui::warnErr(this, rc); onQuery(); return; }
+    c6ui::info(this, QStringLiteral("%1 %2 的缴费已确认。").arg(QString::fromUtf8(room), QString::fromUtf8(id)));
     onQuery();
+    emit globalDataChanged();
 }
 
 void PageBills::onExport()
@@ -251,10 +271,10 @@ void PageBills::onExport()
 void PageBills::onExportCsv()
 {
     if (!c6ui::validMonthInput(m_month, this)) return;
-    BillOut out[256];
+    BillOut out[512];
     int n = collectBills(c6ui::currentRoom(m_roomSel), m_month->text().trimmed(),
                          m_viewMode->currentData().toInt() == 1,
-                         m_statusFilter->currentData().toInt(), out, 256);
+                         m_statusFilter->currentData().toInt(), out, 512);
     if (n < 0) { c6ui::warnErr(this, n); return; }
     QString path = QStringLiteral("bills_export_%1.csv")
         .arg(QDateTime::currentDateTime().toString("yyyyMMdd_HHmm"));
@@ -281,10 +301,10 @@ void PageBills::onExportCsv()
 void PageBills::onPrintNotice()
 {
     if (!c6ui::validMonthInput(m_month, this)) return;
-    BillOut out[256];
+    BillOut out[512];
     int n = collectBills(c6ui::currentRoom(m_roomSel), m_month->text().trimmed(),
                          m_viewMode->currentData().toInt() == 1,
-                         m_statusFilter->currentData().toInt(), out, 256);
+                         m_statusFilter->currentData().toInt(), out, 512);
     if (n <= 0) { c6ui::warn(this, QStringLiteral("当前筛选无账单可打印。")); return; }
     QString html = QStringLiteral(
         "<h2 style='color:#007A9A'>C6 宿舍水电费缴费通知单</h2>"

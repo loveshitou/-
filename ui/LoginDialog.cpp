@@ -119,7 +119,7 @@ LoginDialog::LoginDialog(QWidget *parent) : QDialog(parent)
     main->addStretch();
 
     QLabel *tip = new QLabel(QStringLiteral(
-        "预置账号：admin / maintainer / S1 / T1，密码均为 123456  |  自助注册仅限已建档学号（宿舍成员）"), card);
+        "预置账号：admin / maintainer / 全部已建档学号（S1、T1、S11、T31 等），密码均为 123456  |  自助注册仅限已建档学号"), card);
     tip->setObjectName("hint");
     tip->setAlignment(Qt::AlignCenter);
     tip->setWordWrap(true);

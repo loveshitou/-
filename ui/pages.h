@@ -84,13 +84,19 @@ private slots:
     void onAddAppliance();
     void onDeleteAppliance();
     void onQueryPresence();
+    void onSelectStudent(int row, int col);
 signals:
     void jumpToPresence(const QString &id);
 private:
+    void refreshApplianceDetail(const QString &id);
     QComboBox *m_roomSel;
     QTableWidget *m_table;
+    QTableWidget *m_appTable;
     QLineEdit *m_id, *m_name, *m_bed;
     QLineEdit *m_appId, *m_appName, *m_power, *m_hours;
+    QLabel *m_kpiStudents, *m_kpiAppliances, *m_kpiPower;
+    QLabel *m_kpiKwh, *m_kpiFee, *m_detailTitle;
+    QString m_selectedId;
 };
 
 class PagePresence : public C6Page
