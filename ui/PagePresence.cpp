@@ -131,7 +131,8 @@ PagePresence::PagePresence(QWidget *parent) : C6Page(parent)
     top->addWidget(new QLabel("成员")); top->addWidget(m_studentSel);
     top->addWidget(new QLabel("月份")); top->addWidget(prev);
     top->addWidget(m_monthCombo); top->addWidget(next);
-    top->addWidget(new QLabel("视图")); top->addWidget(m_viewToggle);
+    m_viewLabel = new QLabel("视图", ctrl);
+    top->addWidget(m_viewLabel); top->addWidget(m_viewToggle);
     top->addWidget(load); top->addStretch();
     lay->addWidget(ctrl);
 
@@ -155,13 +156,24 @@ PagePresence::PagePresence(QWidget *parent) : C6Page(parent)
     m_overviewArea->setWidget(overviewContent);
     m_views->addWidget(m_overviewArea);
 
-    m_editArea = new QFrame(m_views);
+    QScrollArea *editScroll = new QScrollArea(m_views);
+    editScroll->setWidgetResizable(true);       /* 内容宽度跟随视口，铺满且不出现水平裁切 */
+    editScroll->setFrameShape(QFrame::NoFrame);
+    editScroll->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    editScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    editScroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    m_editArea = new QFrame(editScroll);
     m_editArea->setObjectName("card");
     m_editArea->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    editScroll->setWidget(m_editArea);
     QVBoxLayout *editLay = new QVBoxLayout(m_editArea);
-    QLabel *calTitle = new QLabel(QStringLiteral("单人精细编辑 · 点击日期切换在寝标记"), m_editArea);
+
+    m_calCard = new QFrame(m_editArea);
+    m_calCard->setObjectName("card");
+    QVBoxLayout *calCardLay = new QVBoxLayout(m_calCard);
+    QLabel *calTitle = new QLabel(QStringLiteral("单人精细编辑 · 点击日期切换在寝标记"), m_calCard);
     calTitle->setObjectName("cardTitle");
-    editLay->addWidget(calTitle);
+    calCardLay->addWidget(calTitle);
 
     m_calGrid = new QGridLayout;
     m_calGrid->setHorizontalSpacing(6);
@@ -169,7 +181,7 @@ PagePresence::PagePresence(QWidget *parent) : C6Page(parent)
     for (int c = 0; c < 7; ++c) m_calGrid->setColumnStretch(c, 1);
     addWeekHead(m_calGrid);
     for (int d = 1; d <= 31; ++d) {
-        m_daysBtn[d] = new QToolButton(m_editArea);
+        m_daysBtn[d] = new QToolButton(m_calCard);
         m_daysBtn[d]->setObjectName("dayCell");
         m_daysBtn[d]->setCheckable(true);
         m_daysBtn[d]->setProperty("day", d);
@@ -178,23 +190,23 @@ PagePresence::PagePresence(QWidget *parent) : C6Page(parent)
         m_daysBtn[d]->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
         connect(m_daysBtn[d], &QToolButton::clicked, this, &PagePresence::onDayToggled);
     }
-    editLay->addLayout(m_calGrid);
+    calCardLay->addLayout(m_calGrid);
 
     QLabel *legend = new QLabel(QStringLiteral("图例：绿=在寝 · 灰蓝=离宿 · 青框=今天 · 周末浅底 · 右下圆点=离宿区间来源；重复点击同一区间天然幂等"), m_editArea);
     legend->setObjectName("calLegend");
-    editLay->addWidget(legend);
+    calCardLay->addWidget(legend);
 
     QHBoxLayout *bottom = new QHBoxLayout;
-    m_days = new QLabel(m_editArea);
-    QPushButton *allOn = new QPushButton(QStringLiteral("整月全在寝"), m_editArea);
+    m_days = new QLabel(m_calCard);
+    QPushButton *allOn = new QPushButton(QStringLiteral("整月全在寝"), m_calCard);
     allOn->setObjectName("successBtn");
     allOn->setIcon(QIcon(":/icons/act_check_green.svg"));
     allOn->setIconSize(QSize(16, 16));
-    QPushButton *allOff = new QPushButton(QStringLiteral("整月全离宿"), m_editArea);
+    QPushButton *allOff = new QPushButton(QStringLiteral("整月全离宿"), m_calCard);
     allOff->setObjectName("dangerBtn");
     allOff->setIcon(QIcon(":/icons/act_trash_pink.svg"));
     allOff->setIconSize(QSize(16, 16));
-    QPushButton *scan = new QPushButton(QStringLiteral("模拟扫码确认在校"), m_editArea);
+    QPushButton *scan = new QPushButton(QStringLiteral("模拟扫码确认在校"), m_calCard);
     scan->setIcon(QIcon(":/icons/act_check_green.svg"));
     scan->setIconSize(QSize(16, 16));
     scan->setToolTip(QStringLiteral("模拟交互（无硬件对接）：切换当天在寝标记，调用 setDailyPresence"));
@@ -203,27 +215,29 @@ PagePresence::PagePresence(QWidget *parent) : C6Page(parent)
     bottom->addWidget(allOn);
     bottom->addWidget(allOff);
     bottom->addWidget(scan);
-    editLay->addLayout(bottom);
+    calCardLay->addLayout(bottom);
 
-    QFrame *spanCard = new QFrame(m_editArea);
-    spanCard->setObjectName("card");
-    QVBoxLayout *spanLay = new QVBoxLayout(spanCard);
-    QLabel *spanTitle = new QLabel(QStringLiteral("按起止日录入与删除离宿区间"), spanCard);
+    calCardLay->addStretch();
+    editLay->addWidget(m_calCard);
+    m_spanCard = new QFrame(m_editArea);
+    m_spanCard->setObjectName("card");
+    QVBoxLayout *spanLay = new QVBoxLayout(m_spanCard);
+    QLabel *spanTitle = new QLabel(QStringLiteral("按起止日录入与删除离宿区间"), m_spanCard);
     spanTitle->setObjectName("cardTitle");
     QHBoxLayout *spanRow = new QHBoxLayout;
-    m_spanStart = new QSpinBox(spanCard);
-    m_spanEnd = new QSpinBox(spanCard);
+    m_spanStart = new QSpinBox(m_spanCard);
+    m_spanEnd = new QSpinBox(m_spanCard);
     m_spanStart->setRange(1, 31); m_spanEnd->setRange(1, 31);
     m_spanStart->setValue(10); m_spanEnd->setValue(16);
-    QPushButton *addSpan = new QPushButton(QStringLiteral("录入离宿区间"), spanCard);
+    QPushButton *addSpan = new QPushButton(QStringLiteral("录入离宿区间"), m_spanCard);
     addSpan->setObjectName("primaryBtn");
     addSpan->setIcon(QIcon(":/icons/act_add_cyan.svg"));
     addSpan->setIconSize(QSize(16, 16));
-    QPushButton *delSpan = new QPushButton(QStringLiteral("删除选中区间"), spanCard);
+    QPushButton *delSpan = new QPushButton(QStringLiteral("删除选中区间"), m_spanCard);
     delSpan->setObjectName("dangerBtn");
     delSpan->setIcon(QIcon(":/icons/act_trash_pink.svg"));
     delSpan->setIconSize(QSize(16, 16));
-    m_spanList = new QListWidget(spanCard);
+    m_spanList = new QListWidget(m_spanCard);
     m_spanList->setMaximumHeight(110);
     spanRow->addWidget(new QLabel("起始日")); spanRow->addWidget(m_spanStart);
     spanRow->addWidget(new QLabel("结束日")); spanRow->addWidget(m_spanEnd);
@@ -231,44 +245,47 @@ PagePresence::PagePresence(QWidget *parent) : C6Page(parent)
     spanLay->addWidget(spanTitle);
     spanLay->addLayout(spanRow);
     spanLay->addWidget(m_spanList);
-    editLay->addWidget(spanCard);
+    editLay->addWidget(m_spanCard);
 
     /* 手机扫码签到卡（P0 令牌闭环；无摄像头/解码库时自动降级） */
-    QFrame *scanCard = new QFrame(m_editArea);
-    scanCard->setObjectName("card");
-    QVBoxLayout *scanLay = new QVBoxLayout(scanCard);
-    QLabel *scanTitle = new QLabel(QStringLiteral("手机扫码签到（二维码令牌 · ±5 分钟有效）"), scanCard);
+    m_scanCard = new QFrame(m_editArea);
+    m_scanCard->setObjectName("card");
+    QVBoxLayout *scanLay = new QVBoxLayout(m_scanCard);
+    QLabel *scanTitle = new QLabel(QStringLiteral("手机扫码签到（二维码令牌 · ±5 分钟有效）"), m_scanCard);
     scanTitle->setObjectName("cardTitle");
     QHBoxLayout *scanRow = new QHBoxLayout;
-    QPushButton *camBtn = new QPushButton(QStringLiteral("开启摄像头"), scanCard);
+    QPushButton *camBtn = new QPushButton(QStringLiteral("开启摄像头"), m_scanCard);
     camBtn->setEnabled(false);
     camBtn->setToolTip(QStringLiteral("未检测到 Qt6 Multimedia / ZXing-C++ 解码库，已自动降级到模拟扫码与手动签到"));
     camBtn->setIcon(QIcon(":/icons/act_camera_cyan.svg"));
     camBtn->setIconSize(QSize(16, 16));
-    QPushButton *mockBtn = new QPushButton(QStringLiteral("模拟扫码"), scanCard);
+    QPushButton *mockBtn = new QPushButton(QStringLiteral("模拟扫码"), m_scanCard);
     mockBtn->setObjectName("primaryBtn");
     mockBtn->setIcon(QIcon(":/icons/act_qr_cyan.svg"));
     mockBtn->setIconSize(QSize(16, 16));
-    m_scanInput = new QLineEdit(scanCard);
+    m_scanInput = new QLineEdit(m_scanCard);
     m_scanInput->setPlaceholderText(QStringLiteral("输入学号，或粘贴 C6CHECKIN|... 二维码令牌"));
-    QPushButton *manualBtn = new QPushButton(QStringLiteral("手动签到"), scanCard);
-    QPushButton *genBtn = new QPushButton(QStringLiteral("生成今日令牌"), scanCard);
+    QPushButton *manualBtn = new QPushButton(QStringLiteral("手动签到"), m_scanCard);
+    QPushButton *genBtn = new QPushButton(QStringLiteral("生成今日令牌"), m_scanCard);
+    m_batchBtn = new QPushButton(QStringLiteral("一键给签（全宿舍今日）"), m_scanCard);
+    m_batchBtn->setObjectName("successBtn");
+    m_batchBtn->setIcon(QIcon(":/icons/act_check_green.svg"));
+    m_batchBtn->setIconSize(QSize(16, 16));
     scanRow->addWidget(camBtn); scanRow->addWidget(mockBtn);
-    scanRow->addWidget(m_scanInput, 1); scanRow->addWidget(manualBtn); scanRow->addWidget(genBtn);
-    m_scanStatus = new QLabel(QStringLiteral("状态：等待扫码（教学级令牌校验，非密码学签名）"), scanCard);
+    scanRow->addWidget(m_scanInput, 1); scanRow->addWidget(manualBtn); scanRow->addWidget(genBtn); scanRow->addWidget(m_batchBtn);
+    m_scanStatus = new QLabel(QStringLiteral("状态：等待扫码（教学级令牌校验，非密码学签名）"), m_scanCard);
     m_scanStatus->setObjectName("statBadge");
-    m_scanDetail = new QLabel(QStringLiteral("手机出示二维码 → PC 端校验令牌并调用 setDailyPresence；无硬件对接"), scanCard);
+    m_scanDetail = new QLabel(QStringLiteral("手机出示二维码 → PC 端校验令牌并调用 setDailyPresence；无硬件对接"), m_scanCard);
     m_scanDetail->setObjectName("hint");
-    m_scanLog = new QListWidget(scanCard);
+    m_scanLog = new QListWidget(m_scanCard);
     m_scanLog->setMaximumHeight(84);
     scanLay->addWidget(scanTitle);
     scanLay->addLayout(scanRow);
     scanLay->addWidget(m_scanStatus);
     scanLay->addWidget(m_scanDetail);
     scanLay->addWidget(m_scanLog);
-    editLay->addWidget(scanCard);
-
-    m_views->addWidget(m_editArea);
+    editLay->addWidget(m_scanCard);
+    m_views->addWidget(editScroll);
     lay->addWidget(m_views, 1);
 
     connect(load, &QPushButton::clicked, this, &PagePresence::onLoad);
@@ -315,6 +332,29 @@ PagePresence::PagePresence(QWidget *parent) : C6Page(parent)
         m_scanInput->setText(token);
         QApplication::clipboard()->setText(token);
         m_scanStatus->setText(QStringLiteral("已生成当前成员今日令牌并复制到剪贴板（±5 分钟内有效）"));
+    });
+    connect(m_batchBtn, &QPushButton::clicked, this, [this]() {
+        QString month = monthText(m_monthCombo);
+        if (!validMonthStr(month)) return;
+        QString room = c6ui::currentRoom(m_roomSel);
+        QByteArray rm = room.toUtf8(), mt = month.toUtf8();
+        QDate today = QDate::currentDate();
+        int day = (today.toString("yyyy-MM") == month) ? today.day() : 15;
+        int setCnt = 0, skipCnt = 0, failCnt = 0;
+        for (Student *s = g_students; s; s = s->next) {
+            if (!room.isEmpty() && QString::fromUtf8(s->roomNo) != room) continue;
+            expandPresence(s, mt.data());
+            if (s->present[day] == 1) { ++skipCnt; continue; }
+            if (setDailyPresence(rm.data(), s->id, mt.data(), day, 1) == 0) ++setCnt;
+            else ++failCnt;
+        }
+        QString msg = QStringLiteral("一键给签完成：新签 %1 人，已签 %2 人，失败 %3 人（%4-%5）")
+            .arg(setCnt).arg(skipCnt).arg(failCnt).arg(month.mid(5, 2)).arg(day);
+        m_scanStatus->setText("状态：" + msg);
+        m_scanDetail->setText(QStringLiteral("管理员一键给签 · 本月账单需重新生成才反映本次签到"));
+        m_scanLog->insertItem(0, QDateTime::currentDateTime().toString("HH:mm:ss") + " | " + msg + " | 一键给签");
+        onLoad();
+        c6ui::info(this, msg);
     });
     connect(scan, &QPushButton::clicked, this, [this]() {
         QString month = monthText(m_monthCombo);
@@ -368,6 +408,16 @@ void PagePresence::refresh()
     int mi = m_monthCombo->findText(keepMonth);
     m_monthCombo->setCurrentIndex(mi >= 0 ? mi : m_monthCombo->count() - 1);
     mb.unblock();
+
+    /* 角色隔离：学生仅可扫码签到；管理员可一键给签与日历编辑 */
+    bool canEdit = hasPermission(g_currentUser, PERM_RECORD_INPUT) == 1;
+    bool isAdmin = g_currentUser && g_currentUser->role == ROLE_ADMIN;
+    m_calCard->setVisible(canEdit);
+    m_spanCard->setVisible(canEdit);
+    m_viewToggle->setVisible(canEdit);
+    m_viewLabel->setVisible(canEdit);
+    m_batchBtn->setVisible(isAdmin);
+    if (!canEdit) m_views->setCurrentIndex(1);
     onLoad();
 }
 

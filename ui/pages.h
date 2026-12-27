@@ -121,6 +121,9 @@ private:
     QLineEdit *m_scanInput;       /* 扫码签到：学号或二维码令牌 */
     QLabel *m_scanStatus, *m_scanDetail;
     QListWidget *m_scanLog;       /* 最近签到记录（内存，不新增CSV） */
+    QFrame *m_calCard, *m_spanCard, *m_scanCard;
+    QPushButton *m_batchBtn;      /* 管理员一键给签 */
+    QLabel *m_viewLabel;
     QStackedWidget *m_views;      /* 成员总览 / 单人编辑 */
     QScrollArea *m_overviewArea;
     QFrame *m_editArea;
